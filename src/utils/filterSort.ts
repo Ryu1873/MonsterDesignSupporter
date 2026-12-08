@@ -1,0 +1,207 @@
+import type { Monster, MonsterFilter, MonsterSort } from '../types';
+import { hiraganaToKatakana, normalizeText } from './suggest';
+import { toHalfWidthDigits } from './validation';
+
+export function defaultFilter(): MonsterFilter {
+  return {
+    query: '',
+    species: [],
+    speciesMatchMode: 'or',
+    rankMin: '',
+    rankMax: '',
+    rankUnsetOnly: false,
+    costMode: 'all',
+    costMin: '',
+    costMax: '',
+    traitQuery: '',
+    skillQuery: '',
+    materialQuery: '',
+    hasBreeding: 'all',
+  };
+}
+
+export function defaultSort(): MonsterSort {
+  return {
+    field: 'updatedAt',
+    direction: 'desc',
+  };
+}
+
+export function countActiveFilters(filter: MonsterFilter): number {
+  let count = 0;
+  if (filter.species.length > 0) count += 1;
+  if (filter.rankUnsetOnly || filter.rankMin.trim() !== '' || filter.rankMax.trim() !== '') {
+    count += 1;
+  }
+  if (filter.costMode !== 'all') count += 1;
+  if (filter.traitQuery.trim() !== '') count += 1;
+  if (filter.skillQuery.trim() !== '') count += 1;
+  if (filter.materialQuery.trim() !== '') count += 1;
+  if (filter.hasBreeding !== 'all') count += 1;
+  return count;
+}
+
+function includesNormalized(target: string, query: string): boolean {
+  const normQ = normalizeText(query);
+  if (normQ === '') return true;
+  const normT = normalizeText(target);
+  if (normT.includes(normQ)) return true;
+  return hiraganaToKatakana(normT).includes(hiraganaToKatakana(normQ));
+}
+
+function parseOptionalInt(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
+  const normalized = toHalfWidthDigits(trimmed);
+  if (!/^\d+$/.test(normalized)) return null;
+  return Number(normalized);
+}
+
+export function filterMonsters(
+  monsters: Monster[],
+  filter: MonsterFilter
+): Monster[] {
+  const rankMin = parseOptionalInt(filter.rankMin);
+  const rankMax = parseOptionalInt(filter.rankMax);
+  const costMin = parseOptionalInt(filter.costMin);
+  const costMax = parseOptionalInt(filter.costMax);
+
+  return monsters.filter((monster) => {
+    if (filter.query.trim() !== '') {
+      const q = filter.query;
+      const haystack = [
+        monster.name,
+        ...monster.species,
+        ...monster.traits.flatMap((t) => [t.name, t.description]),
+        ...monster.skills.flatMap((s) => [s.name, s.description]),
+        ...monster.breedingMaterials,
+      ].join('\n');
+      if (!includesNormalized(haystack, q)) {
+        return false;
+      }
+    }
+
+    if (filter.species.length > 0) {
+      const monsterSpecies = new Set(monster.species.map((s) => normalizeText(s)));
+      const selected = filter.species.map((s) => normalizeText(s));
+      const matched =
+        filter.speciesMatchMode === 'and'
+          ? selected.every((sp) => monsterSpecies.has(sp))
+          : selected.some((sp) => monsterSpecies.has(sp));
+      if (!matched) return false;
+    }
+
+    if (filter.rankUnsetOnly) {
+      if (monster.rank !== null) return false;
+    } else if (rankMin !== null || rankMax !== null) {
+      if (monster.rank === null) return false;
+      if (rankMin !== null && monster.rank < rankMin) return false;
+      if (rankMax !== null && monster.rank > rankMax) return false;
+    }
+
+    if (filter.costMode === 'x') {
+      if (monster.cost !== 'X') return false;
+    } else if (filter.costMode === 'unset') {
+      if (monster.cost !== null) return false;
+    } else if (filter.costMode === 'range') {
+      if (typeof monster.cost !== 'number') return false;
+      if (costMin !== null && monster.cost < costMin) return false;
+      if (costMax !== null && monster.cost > costMax) return false;
+    }
+
+    if (filter.traitQuery.trim() !== '') {
+      const hasTrait = monster.traits.some(
+        (t) =>
+          includesNormalized(t.name, filter.traitQuery) ||
+          includesNormalized(t.description, filter.traitQuery)
+      );
+      if (!hasTrait) return false;
+    }
+
+    if (filter.skillQuery.trim() !== '') {
+      const hasSkill = monster.skills.some(
+        (s) =>
+          includesNormalized(s.name, filter.skillQuery) ||
+          includesNormalized(s.description, filter.skillQuery)
+      );
+      if (!hasSkill) return false;
+    }
+
+    if (filter.materialQuery.trim() !== '') {
+      const hasMat = monster.breedingMaterials.some(
+        (m) => m.trim() !== '' && includesNormalized(m, filter.materialQuery)
+      );
+      if (!hasMat) return false;
+    }
+
+    if (filter.hasBreeding !== 'all') {
+      const hasAnyMaterial = monster.breedingMaterials.some((m) => m.trim() !== '');
+      if (filter.hasBreeding === 'yes' && !hasAnyMaterial) return false;
+      if (filter.hasBreeding === 'no' && hasAnyMaterial) return false;
+    }
+
+    return true;
+  });
+}
+
+function compareNullableNumbers(
+  a: number | null,
+  b: number | null,
+  direction: 'asc' | 'desc'
+): number {
+  if (a === null && b === null) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return direction === 'asc' ? a - b : b - a;
+}
+
+export function sortMonsters(monsters: Monster[], sort: MonsterSort): Monster[] {
+  const copy = [...monsters];
+  const dir = sort.direction === 'asc' ? 1 : -1;
+
+  copy.sort((a, b) => {
+    let cmp = 0;
+
+    switch (sort.field) {
+      case 'name':
+        cmp = a.name.localeCompare(b.name, 'ja') * dir;
+        break;
+      case 'rank':
+        cmp = compareNullableNumbers(a.rank, b.rank, sort.direction);
+        break;
+      case 'cost': {
+        const numA = a.cost === null ? null : a.cost === 'X' ? Infinity : a.cost;
+        const numB = b.cost === null ? null : b.cost === 'X' ? Infinity : b.cost;
+        cmp = compareNullableNumbers(numA, numB, sort.direction);
+        break;
+      }
+      case 'species': {
+        const spA = a.species[0] ?? '';
+        const spB = b.species[0] ?? '';
+        if (spA === '' && spB === '') cmp = 0;
+        else if (spA === '') cmp = 1;
+        else if (spB === '') cmp = -1;
+        else cmp = spA.localeCompare(spB, 'ja') * dir;
+        break;
+      }
+      case 'traitsCount':
+        cmp = (a.traits.length - b.traits.length) * dir;
+        break;
+      case 'skillsCount':
+        cmp = (a.skills.length - b.skills.length) * dir;
+        break;
+      case 'createdAt':
+        cmp = a.createdAt.localeCompare(b.createdAt) * dir;
+        break;
+      case 'updatedAt':
+      default:
+        cmp = a.updatedAt.localeCompare(b.updatedAt) * dir;
+        break;
+    }
+
+    if (cmp !== 0) return cmp;
+    return a.name.localeCompare(b.name, 'ja');
+  });
+
+  return copy;
+}

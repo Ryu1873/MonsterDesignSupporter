@@ -1,0 +1,81 @@
+export interface NamedEntry {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export type MonsterCost = number | 'X' | null;
+
+export interface Monster {
+  id: string;
+  name: string;
+  species: string[];
+  rank: number | null;
+  cost: MonsterCost;
+  traits: NamedEntry[];
+  skills: NamedEntry[];
+  breedingMaterials: [string, string];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+  monsters: Monster[];
+}
+
+export interface AppData {
+  version: 1;
+  projects: Project[];
+}
+
+export type SortField =
+  | 'updatedAt'
+  | 'createdAt'
+  | 'name'
+  | 'rank'
+  | 'cost'
+  | 'species'
+  | 'traitsCount'
+  | 'skillsCount';
+
+export type SortDirection = 'asc' | 'desc';
+
+export interface MonsterSort {
+  field: SortField;
+  direction: SortDirection;
+}
+
+export interface MonsterFilter {
+  query: string;
+  species: string[];
+  speciesMatchMode: 'or' | 'and';
+  rankMin: string;
+  rankMax: string;
+  rankUnsetOnly: boolean;
+  costMode: 'all' | 'range' | 'x' | 'unset';
+  costMin: string;
+  costMax: string;
+  traitQuery: string;
+  skillQuery: string;
+  materialQuery: string;
+  hasBreeding: 'all' | 'yes' | 'no';
+}
+
+export type ExportPayload =
+  | {
+      version: 1;
+      exportedAt: string;
+      scope: 'all';
+      projects: Project[];
+    }
+  | {
+      version: 1;
+      exportedAt: string;
+      scope: 'project';
+      project: Project;
+    };

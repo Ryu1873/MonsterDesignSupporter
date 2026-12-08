@@ -1,0 +1,1 @@
+- 作業が終了したら未commitの変更を全てcommit/pushすること．
