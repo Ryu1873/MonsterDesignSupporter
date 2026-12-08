@@ -30,3 +30,4 @@ npm run build
 ## GitHub Pages デプロイ
 
 `.github/workflows/deploy.yml` により、`main` ブランチへのプッシュ時に自動でビルドおよび GitHub Pages へのデプロイが行われます。GitHub リポジトリ設定の **Settings > Pages > Build and deployment > Source** を **GitHub Actions** に設定してください。
+
