@@ -576,8 +576,13 @@ select {
 .card-entry-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.card-entry-head .badge-damage {
+  margin-left: auto;
 }
 
 .card-entry-name {
