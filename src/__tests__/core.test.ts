@@ -4,6 +4,7 @@ import {
   parseCostInput,
   parseHpInput,
   parseRankInput,
+  sanitizeSkillEntries,
   validateMonsterDraft,
 } from '../utils/validation';
 import {
@@ -96,12 +97,24 @@ describe('validation', () => {
       costIsX: false,
       hpInput: '100',
       traits: [{ id: 't1', name: '', description: '説明だけ' }],
-      skills: [{ id: 's1', name: '', description: '説明だけ' }],
+      skills: [{ id: 's1', name: '', baseDamage: '', description: '説明だけ' }],
     });
     expect(invalid.valid).toBe(false);
     expect(invalid.errors.name).toBeTruthy();
     expect(invalid.errors.traits).toBeTruthy();
     expect(invalid.errors.skills).toBeTruthy();
+
+    const invalidDamageOnly = validateMonsterDraft({
+      name: 'スライム',
+      rankInput: '',
+      costInput: '',
+      costIsX: false,
+      hpInput: '',
+      traits: [],
+      skills: [{ id: 's1', name: '', baseDamage: '1x2', description: '' }],
+    });
+    expect(invalidDamageOnly.valid).toBe(false);
+    expect(invalidDamageOnly.errors.skills).toBeTruthy();
 
     const valid = validateMonsterDraft({
       name: 'スライム',
@@ -116,6 +129,15 @@ describe('validation', () => {
     expect(valid.rankValue).toBeNull();
     expect(valid.costValue).toBeNull();
     expect(valid.hpValue).toBe(50);
+
+    expect(
+      sanitizeSkillEntries([
+        { id: 's1', name: ' 連続斬り ', baseDamage: ' 1x2 ', description: ' 2回攻撃 ' },
+        { id: 's2', name: '  ', baseDamage: '', description: '' },
+      ])
+    ).toEqual([
+      { id: 's1', name: '連続斬り', baseDamage: '1x2', description: '2回攻撃' },
+    ]);
   });
 });
 
@@ -280,7 +302,7 @@ describe('filter & sort', () => {
       rank: 5,
       cost: 1,
       traits: [{ id: 't1', name: 'ぷるぷる', description: 'ダメージ軽減' }],
-      skills: [{ id: 's1', name: 'ホイミ', description: '回復' }],
+      skills: [{ id: 's1', name: 'ホイミ', baseDamage: '回復2', description: '回復' }],
       breedingMaterials: ['', ''],
     }),
     makeMonster({
@@ -290,7 +312,7 @@ describe('filter & sort', () => {
       rank: 28,
       cost: 3,
       traits: [{ id: 't2', name: '炎の息吹', description: 'ブレス強化' }],
-      skills: [{ id: 's2', name: 'かえんのいき', description: '全体炎攻撃' }],
+      skills: [{ id: 's2', name: 'かえんのいき', baseDamage: '1x2', description: '全体炎攻撃' }],
       breedingMaterials: ['スライム', 'ドラキー'],
     }),
     makeMonster({
@@ -330,6 +352,12 @@ describe('filter & sort', () => {
 
     const f5 = { ...defaultFilter(), skillQuery: 'かえん' };
     expect(filterMonsters(monsters, f5).map((m) => m.name)).toEqual(['ドラゴスライム']);
+
+    const f5Damage = { ...defaultFilter(), skillQuery: '1x2' };
+    expect(filterMonsters(monsters, f5Damage).map((m) => m.name)).toEqual(['ドラゴスライム']);
+
+    const fQueryDamage = { ...defaultFilter(), query: '回復2' };
+    expect(filterMonsters(monsters, fQueryDamage).map((m) => m.name)).toEqual(['スライム']);
 
     const f6 = { ...defaultFilter(), hasBreeding: 'yes' as const, materialQuery: 'ゴーレム' };
     expect(filterMonsters(monsters, f6).map((m) => m.name)).toEqual(['ゴールデンゴーレム']);
@@ -472,6 +500,26 @@ describe('storage JSON export & import', () => {
     const parsedSingle = parseImportJson(singleJson);
     expect(parsedSingle.error).toBeUndefined();
     expect(parsedSingle.projects[0].name).toBe(sample.name);
+    expect(parsedSingle.projects[0].monsters[0].skills[1].baseDamage).toBe('回復2');
+
+    // Legacy JSON without baseDamage on skills
+    const legacyParsed = parseImportJson(
+      JSON.stringify({
+        version: 1,
+        scope: 'project',
+        project: {
+          name: 'レガシー',
+          monsters: [
+            {
+              name: '旧スライム',
+              skills: [{ id: 's1', name: 'たいあたり', description: '攻撃' }],
+            },
+          ],
+        },
+      })
+    );
+    expect(legacyParsed.error).toBeUndefined();
+    expect(legacyParsed.projects[0].monsters[0].skills[0].baseDamage).toBe('');
   });
 
   it('rejects invalid JSON cleanly', () => {

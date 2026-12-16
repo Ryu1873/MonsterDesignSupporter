@@ -231,7 +231,14 @@ export const MonsterDetailPage: React.FC<MonsterDetailPageProps> = ({
             <div className="entry-list">
               {monster.skills.map((skill) => (
                 <div key={skill.id} className="entry-item">
-                  <div className="entry-name">{skill.name}</div>
+                  <div className="entry-head">
+                    <div className="entry-name">{skill.name}</div>
+                    {skill.baseDamage && (
+                      <span className="badge badge-damage">
+                        基礎ダメージ: {skill.baseDamage}
+                      </span>
+                    )}
+                  </div>
                   {skill.description && (
                     <p className="entry-desc">{skill.description}</p>
                   )}

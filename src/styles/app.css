@@ -458,6 +458,11 @@ select {
   color: #2b8a3e;
 }
 
+.badge-damage {
+  background: #fff4e6;
+  color: #d9480f;
+}
+
 .badge-muted {
   background: #edf0f5;
   color: var(--text-muted);
@@ -799,6 +804,14 @@ select {
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
   border: 1px solid var(--border);
+}
+
+.entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .entry-name {

@@ -1,4 +1,4 @@
-import type { MonsterCost, NamedEntry } from '../types';
+import type { MonsterCost, NamedEntry, SkillEntry } from '../types';
 
 export function toHalfWidthDigits(input: string): string {
   return input.replace(/[０-９]/g, (ch) =>
@@ -67,7 +67,7 @@ export interface MonsterDraftInput {
   costIsX: boolean;
   hpInput: string;
   traits: NamedEntry[];
-  skills: NamedEntry[];
+  skills: SkillEntry[];
 }
 
 export interface MonsterValidationErrors {
@@ -87,6 +87,20 @@ export function sanitizeNamedEntries(entries: NamedEntry[]): NamedEntry[] {
       description: entry.description.trim(),
     }))
     .filter((entry) => entry.name !== '' || entry.description !== '');
+}
+
+export function sanitizeSkillEntries(entries: SkillEntry[]): SkillEntry[] {
+  return entries
+    .map((entry) => ({
+      id: entry.id,
+      name: entry.name.trim(),
+      baseDamage: entry.baseDamage.trim(),
+      description: entry.description.trim(),
+    }))
+    .filter(
+      (entry) =>
+        entry.name !== '' || entry.baseDamage !== '' || entry.description !== ''
+    );
 }
 
 export function validateMonsterDraft(draft: MonsterDraftInput): {
@@ -125,10 +139,12 @@ export function validateMonsterDraft(draft: MonsterDraftInput): {
   }
 
   const hasSkillWithoutName = draft.skills.some(
-    (s) => s.name.trim() === '' && s.description.trim() !== ''
+    (s) =>
+      s.name.trim() === '' &&
+      (s.baseDamage.trim() !== '' || s.description.trim() !== '')
   );
   if (hasSkillWithoutName) {
-    errors.skills = '説明文を入力した技には技名も入力してください。';
+    errors.skills = '基礎ダメージや説明文を入力した技には技名も入力してください。';
   }
 
   return {

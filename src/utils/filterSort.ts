@@ -94,7 +94,7 @@ export function filterMonsters(
         monster.name,
         ...monster.species,
         ...monster.traits.flatMap((t) => [t.name, t.description]),
-        ...monster.skills.flatMap((s) => [s.name, s.description]),
+        ...monster.skills.flatMap((s) => [s.name, s.baseDamage, s.description]),
         ...monster.breedingMaterials,
       ].join('\n');
       if (!includesNormalized(haystack, q)) {
@@ -167,6 +167,7 @@ export function filterMonsters(
       const hasSkill = monster.skills.some(
         (s) =>
           includesNormalized(s.name, filter.skillQuery) ||
+          includesNormalized(s.baseDamage, filter.skillQuery) ||
           includesNormalized(s.description, filter.skillQuery)
       );
       if (!hasSkill) return false;

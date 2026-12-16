@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Check, Plus, Trash2, X } from 'lucide-react';
-import type { Monster, NamedEntry, Project } from '../types';
+import type { Monster, NamedEntry, Project, SkillEntry } from '../types';
 import type { MonsterInput } from '../state/useAppStore';
 import {
   buildMonsterDetailPath,
@@ -11,6 +11,7 @@ import { previewDraftMonsterRate } from '../utils/breeding';
 import { getMonsterSuggestions, getSpeciesSuggestions } from '../utils/suggest';
 import {
   sanitizeNamedEntries,
+  sanitizeSkillEntries,
   validateMonsterDraft,
 } from '../utils/validation';
 import { generateId } from '../utils/storage';
@@ -56,7 +57,7 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
   const [traits, setTraits] = useState<NamedEntry[]>(
     () => monster?.traits ?? []
   );
-  const [skills, setSkills] = useState<NamedEntry[]>(
+  const [skills, setSkills] = useState<SkillEntry[]>(
     () => monster?.skills ?? []
   );
   const [material1, setMaterial1] = useState(
@@ -166,7 +167,7 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
       hp: validation.hpValue,
       isSeed,
       traits: sanitizeNamedEntries(traits),
-      skills: sanitizeNamedEntries(skills),
+      skills: sanitizeSkillEntries(skills),
       breedingMaterials: isSeed ? ['', ''] : [material1.trim(), material2.trim()],
     };
 
@@ -457,7 +458,7 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
                 onClick={() =>
                   setSkills((prev) => [
                     ...prev,
-                    { id: generateId(), name: '', description: '' },
+                    { id: generateId(), name: '', baseDamage: '', description: '' },
                   ])
                 }
               >
@@ -468,7 +469,7 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
             {errors.skills && <p className="error-text">{errors.skills}</p>}
 
             {skills.length === 0 ? (
-              <p className="muted-hint">「技を追加」から技と説明文を追加できます</p>
+              <p className="muted-hint">「技を追加」から技名・基礎ダメージ・説明文を追加できます</p>
             ) : (
               <div className="repeater-list">
                 {skills.map((skill, idx) => (
@@ -498,6 +499,26 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
                         setSkills((prev) =>
                           prev.map((item) =>
                             item.id === skill.id ? { ...item, name: val } : item
+                          )
+                        );
+                        if (errors.skills) {
+                          setErrors((prev) => ({ ...prev, skills: '' }));
+                        }
+                      }}
+                    />
+                    <input
+                      type="text"
+                      className="form-input"
+                      aria-label="基礎ダメージ"
+                      placeholder="基礎ダメージ（任意・例: 1x2 / 回復2）"
+                      value={skill.baseDamage}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSkills((prev) =>
+                          prev.map((item) =>
+                            item.id === skill.id
+                              ? { ...item, baseDamage: val }
+                              : item
                           )
                         );
                         if (errors.skills) {

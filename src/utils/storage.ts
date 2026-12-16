@@ -8,6 +8,7 @@ import type {
   NamedEntry,
   Project,
   ProjectViewState,
+  SkillEntry,
   SortField,
 } from '../types';
 import { defaultFilter, defaultSort } from './filterSort';
@@ -55,6 +56,31 @@ function normalizeNamedEntries(raw: unknown): NamedEntry[] {
     result.push({
       id: typeof item.id === 'string' && item.id.trim() !== '' ? item.id : generateId(),
       name,
+      description,
+    });
+  }
+  return result;
+}
+
+function normalizeSkillEntries(raw: unknown): SkillEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const result: SkillEntry[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const name = typeof item.name === 'string' ? item.name.trim() : '';
+    const baseDamage =
+      typeof item.baseDamage === 'string'
+        ? item.baseDamage.trim()
+        : typeof item.baseDamage === 'number' && Number.isFinite(item.baseDamage)
+          ? String(item.baseDamage)
+          : '';
+    const description =
+      typeof item.description === 'string' ? item.description.trim() : '';
+    if (name === '' && baseDamage === '' && description === '') continue;
+    result.push({
+      id: typeof item.id === 'string' && item.id.trim() !== '' ? item.id : generateId(),
+      name,
+      baseDamage,
       description,
     });
   }
@@ -114,7 +140,7 @@ function normalizeMonster(raw: unknown, fallbackNow: string): Monster | null {
     hp: normalizeHp(raw.hp),
     isSeed: raw.isSeed === true,
     traits: normalizeNamedEntries(raw.traits),
-    skills: normalizeNamedEntries(raw.skills),
+    skills: normalizeSkillEntries(raw.skills),
     breedingMaterials: [mat0, mat1],
     createdAt:
       typeof raw.createdAt === 'string' && raw.createdAt.trim() !== ''
@@ -343,11 +369,13 @@ export function createSampleProject(): Project {
           {
             id: generateId(),
             name: 'たいあたり',
+            baseDamage: '2',
             description: '敵単体に無属性の物理攻撃。',
           },
           {
             id: generateId(),
             name: 'ホイミ',
+            baseDamage: '回復2',
             description: '味方単体のHPを少し回復する。',
           },
         ],
@@ -374,6 +402,7 @@ export function createSampleProject(): Project {
           {
             id: generateId(),
             name: 'ドルマ',
+            baseDamage: '3',
             description: '敵単体に闇属性の呪文ダメージ。',
           },
         ],
@@ -405,11 +434,13 @@ export function createSampleProject(): Project {
           {
             id: generateId(),
             name: 'ちからため',
+            baseDamage: '',
             description: '次の攻撃の威力を大きく高める。',
           },
           {
             id: generateId(),
             name: '岩石落とし',
+            baseDamage: '4',
             description: '敵全体に地属性の大ダメージ。',
           },
         ],
@@ -441,11 +472,13 @@ export function createSampleProject(): Project {
           {
             id: generateId(),
             name: 'キングプレス',
+            baseDamage: '5',
             description: '巨大な体で敵全体を押しつぶす。',
           },
           {
             id: generateId(),
             name: 'ベホマラー',
+            baseDamage: '全体回復3',
             description: '味方全体のHPを回復する。',
           },
         ],
@@ -472,6 +505,7 @@ export function createSampleProject(): Project {
           {
             id: generateId(),
             name: 'かえんのいき',
+            baseDamage: '2x2',
             description: '敵全体に炎のブレス攻撃。',
           },
         ],
@@ -503,11 +537,13 @@ export function createSampleProject(): Project {
           {
             id: generateId(),
             name: 'ギガブレイク',
+            baseDamage: '8',
             description: '敵全体に雷光の斬撃ダメージ。',
           },
           {
             id: generateId(),
             name: 'ゴールドシャワー',
+            baseDamage: '3x3',
             description: '敵全体に防御力無視の特技ダメージ。',
           },
         ],

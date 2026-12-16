@@ -4,6 +4,10 @@ export interface NamedEntry {
   description: string;
 }
 
+export interface SkillEntry extends NamedEntry {
+  baseDamage: string;
+}
+
 export type MonsterCost = number | 'X' | null;
 
 export interface Monster {
@@ -15,7 +19,7 @@ export interface Monster {
   hp: number | null;
   isSeed: boolean;
   traits: NamedEntry[];
-  skills: NamedEntry[];
+  skills: SkillEntry[];
   breedingMaterials: [string, string];
   createdAt: string;
   updatedAt: string;
