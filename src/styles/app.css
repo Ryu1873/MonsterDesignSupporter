@@ -539,31 +539,29 @@ select {
   color: var(--text-muted);
 }
 
+.monster-card-battle-stats {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #eef1f7;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .monster-card-entries {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid #eef1f7;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.card-entry-group {
-  display: flex;
-  flex-direction: column;
   gap: 4px;
 }
 
-.card-entry-group-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.card-entry-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.monster-card-battle-stats + .monster-card-entries {
+  margin-top: 6px;
+  padding-top: 0;
+  border-top: none;
 }
 
 .card-entry-item {
@@ -571,6 +569,14 @@ select {
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
   border: 1px solid #e9edf5;
+}
+
+.card-entry-item-trait .card-entry-name {
+  color: #1d4ed8;
+}
+
+.card-entry-item-trait .card-entry-desc {
+  color: #2563eb;
 }
 
 .card-entry-head {

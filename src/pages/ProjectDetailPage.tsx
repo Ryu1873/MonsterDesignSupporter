@@ -572,24 +572,6 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
                         ⚔️不定
                       </span>
                     )}
-                    {monster.cost !== null && (
-                      <span
-                        className={`badge badge-compact ${
-                          monster.cost === 'X' ? 'badge-cost-x' : 'badge-cost'
-                        }`}
-                        title="コスト"
-                      >
-                        💰{monster.cost}
-                      </span>
-                    )}
-                    {monster.hp !== null && (
-                      <span
-                        className="badge badge-hp badge-compact"
-                        title="HP"
-                      >
-                        🩷{monster.hp}
-                      </span>
-                    )}
                     {monster.species.map((sp) => (
                       <span key={sp} className="species-chip species-chip-compact">
                         {sp}
@@ -606,57 +588,67 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
                     </div>
                   )}
 
+                  {(monster.cost !== null || monster.hp !== null) && (
+                    <div className="monster-card-battle-stats">
+                      {monster.cost !== null && (
+                        <span
+                          className={`badge badge-compact ${
+                            monster.cost === 'X' ? 'badge-cost-x' : 'badge-cost'
+                          }`}
+                          title="コスト"
+                        >
+                          💰{monster.cost}
+                        </span>
+                      )}
+                      {monster.hp !== null && (
+                        <span
+                          className="badge badge-hp badge-compact"
+                          title="HP"
+                        >
+                          🩷{monster.hp}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   {(monster.traits.length > 0 || monster.skills.length > 0) && (
                     <div className="monster-card-entries">
-                      {monster.traits.length > 0 && (
-                        <div className="card-entry-group">
-                          <span className="card-entry-group-label">特性</span>
-                          <div className="card-entry-list">
-                            {monster.traits.map((trait) => (
-                              <div key={trait.id} className="card-entry-item">
-                                <div className="card-entry-name">
-                                  {trait.name}
-                                </div>
-                                {trait.description && (
-                                  <p className="card-entry-desc">
-                                    {trait.description}
-                                  </p>
-                                )}
-                              </div>
-                            ))}
-                          </div>
+                      {monster.traits.map((trait) => (
+                        <div
+                          key={trait.id}
+                          className="card-entry-item card-entry-item-trait"
+                        >
+                          <div className="card-entry-name">{trait.name}</div>
+                          {trait.description && (
+                            <p className="card-entry-desc">
+                              {trait.description}
+                            </p>
+                          )}
                         </div>
-                      )}
+                      ))}
 
-                      {monster.skills.length > 0 && (
-                        <div className="card-entry-group">
-                          <span className="card-entry-group-label">技</span>
-                          <div className="card-entry-list">
-                            {monster.skills.map((skill) => (
-                              <div key={skill.id} className="card-entry-item">
-                                <div className="card-entry-head">
-                                  <span className="card-entry-name">
-                                    {skill.name}
-                                  </span>
-                                  {skill.baseDamage && (
-                                    <span
-                                      className="badge badge-damage badge-compact"
-                                      title="基礎ダメージ"
-                                    >
-                                      {skill.baseDamage}
-                                    </span>
-                                  )}
-                                </div>
-                                {skill.description && (
-                                  <p className="card-entry-desc">
-                                    {skill.description}
-                                  </p>
-                                )}
-                              </div>
-                            ))}
+                      {monster.skills.map((skill) => (
+                        <div key={skill.id} className="card-entry-item">
+                          <div className="card-entry-head">
+                            <span className="card-entry-name">
+                              {skill.name}
+                            </span>
+                            {skill.baseDamage && (
+                              <span
+                                className="badge badge-damage badge-compact"
+                                title="基礎ダメージ"
+                              >
+                                {skill.baseDamage}
+                              </span>
+                            )}
                           </div>
+                          {skill.description && (
+                            <p className="card-entry-desc">
+                              {skill.description}
+                            </p>
+                          )}
                         </div>
-                      )}
+                      ))}
                     </div>
                   )}
                 </article>
