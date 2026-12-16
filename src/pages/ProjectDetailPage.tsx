@@ -20,17 +20,23 @@ import type {
 import {
   buildMonsterDetailPath,
   buildMonsterNewPath,
+  buildProjectPath,
   navigate,
 } from '../router';
+import { calculateMonsterRates } from '../utils/breeding';
 import {
   countActiveFilters,
   defaultFilter,
-  defaultSort,
   filterMonsters,
   sortMonsters,
 } from '../utils/filterSort';
 import { collectAllSpecies } from '../utils/suggest';
-import { createExportProjectJson, downloadJsonFile } from '../utils/storage';
+import {
+  createExportProjectJson,
+  downloadJsonFile,
+  loadProjectViewState,
+  saveProjectViewState,
+} from '../utils/storage';
 import { FilterDrawer } from '../components/FilterDrawer';
 import { ProjectModal } from '../components/ProjectModal';
 
@@ -47,6 +53,8 @@ const SORT_OPTIONS: Array<{ value: SortField; label: string }> = [
   { value: 'name', label: '名前' },
   { value: 'rank', label: 'ランク' },
   { value: 'cost', label: 'コスト' },
+  { value: 'hp', label: 'HP' },
+  { value: 'rate', label: 'レート' },
   { value: 'species', label: '種族' },
   { value: 'traitsCount', label: '特性数' },
   { value: 'skillsCount', label: '技数' },
@@ -58,32 +66,84 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
   onUpdateProject,
   onToast,
 }) => {
-  const [filter, setFilter] = useState<MonsterFilter>(() => ({
-    ...defaultFilter(),
-    species: initialSpeciesFilter ? [initialSpeciesFilter] : [],
-  }));
-  const [sort, setSort] = useState<MonsterSort>(() => defaultSort());
+  const [viewState, setViewState] = useState<{
+    projectId: string;
+    filter: MonsterFilter;
+    sort: MonsterSort;
+  }>(() => {
+    const saved = loadProjectViewState(project.id);
+    return {
+      projectId: project.id,
+      filter: initialSpeciesFilter
+        ? { ...saved.filter, species: [initialSpeciesFilter] }
+        : saved.filter,
+      sort: saved.sort,
+    };
+  });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
 
+  const filter = viewState.filter;
+  const sort = viewState.sort;
+
+  const setFilter = (
+    updater: MonsterFilter | ((prev: MonsterFilter) => MonsterFilter)
+  ) => {
+    setViewState((prev) => ({
+      ...prev,
+      filter: typeof updater === 'function' ? updater(prev.filter) : updater,
+    }));
+  };
+
+  const setSort = (
+    updater: MonsterSort | ((prev: MonsterSort) => MonsterSort)
+  ) => {
+    setViewState((prev) => ({
+      ...prev,
+      sort: typeof updater === 'function' ? updater(prev.sort) : updater,
+    }));
+  };
+
   useEffect(() => {
+    const saved = loadProjectViewState(project.id);
+    setViewState({
+      projectId: project.id,
+      filter: initialSpeciesFilter
+        ? { ...saved.filter, species: [initialSpeciesFilter] }
+        : saved.filter,
+      sort: saved.sort,
+    });
     if (initialSpeciesFilter) {
-      setFilter((prev) => ({
-        ...prev,
-        species: [initialSpeciesFilter],
-      }));
+      window.history.replaceState(
+        null,
+        '',
+        `#${buildProjectPath(project.id)}`
+      );
     }
-  }, [initialSpeciesFilter]);
+  }, [project.id, initialSpeciesFilter]);
+
+  useEffect(() => {
+    if (viewState.projectId !== project.id) return;
+    saveProjectViewState(project.id, {
+      filter: viewState.filter,
+      sort: viewState.sort,
+    });
+  }, [project.id, viewState]);
 
   const allSpecies = useMemo(
     () => collectAllSpecies(project.monsters),
     [project.monsters]
   );
 
+  const ratesMap = useMemo(
+    () => calculateMonsterRates(project.monsters),
+    [project.monsters]
+  );
+
   const filteredMonsters = useMemo(() => {
-    const filtered = filterMonsters(project.monsters, filter);
-    return sortMonsters(filtered, sort);
-  }, [project.monsters, filter, sort]);
+    const filtered = filterMonsters(project.monsters, filter, ratesMap);
+    return sortMonsters(filtered, sort, ratesMap);
+  }, [project.monsters, filter, sort, ratesMap]);
 
   const activeFilterCount = countActiveFilters(filter);
 
@@ -240,6 +300,20 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
                   <X size={13} />
                 </button>
               ))}
+              {filter.seedFilter !== 'all' && (
+                <button
+                  type="button"
+                  className="active-chip"
+                  onClick={() =>
+                    setFilter((prev) => ({ ...prev, seedFilter: 'all' }))
+                  }
+                >
+                  <span>
+                    {filter.seedFilter === 'seed' ? '種のみ' : '種以外'}
+                  </span>
+                  <X size={13} />
+                </button>
+              )}
               {(filter.rankUnsetOnly ||
                 filter.rankMin.trim() !== '' ||
                 filter.rankMax.trim() !== '') && (
@@ -284,6 +358,54 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
                       : filter.costMode === 'unset'
                         ? '未設定'
                         : `${filter.costMin || '0'}〜${filter.costMax || '∞'}`}
+                  </span>
+                  <X size={13} />
+                </button>
+              )}
+              {(filter.hpUnsetOnly ||
+                filter.hpMin.trim() !== '' ||
+                filter.hpMax.trim() !== '') && (
+                <button
+                  type="button"
+                  className="active-chip"
+                  onClick={() =>
+                    setFilter((prev) => ({
+                      ...prev,
+                      hpMin: '',
+                      hpMax: '',
+                      hpUnsetOnly: false,
+                    }))
+                  }
+                >
+                  <span>
+                    HP:{' '}
+                    {filter.hpUnsetOnly
+                      ? '未設定'
+                      : `${filter.hpMin || '0'}〜${filter.hpMax || '∞'}`}
+                  </span>
+                  <X size={13} />
+                </button>
+              )}
+              {(filter.rateUnsetOnly ||
+                filter.rateMin.trim() !== '' ||
+                filter.rateMax.trim() !== '') && (
+                <button
+                  type="button"
+                  className="active-chip"
+                  onClick={() =>
+                    setFilter((prev) => ({
+                      ...prev,
+                      rateMin: '',
+                      rateMax: '',
+                      rateUnsetOnly: false,
+                    }))
+                  }
+                >
+                  <span>
+                    レート:{' '}
+                    {filter.rateUnsetOnly
+                      ? '不定'
+                      : `${filter.rateMin || '1'}〜${filter.rateMax || '∞'}`}
                   </span>
                   <X size={13} />
                 </button>
@@ -394,7 +516,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
             {filteredMonsters.map((monster) => {
               const mat0 = monster.breedingMaterials[0].trim();
               const mat1 = monster.breedingMaterials[1].trim();
-              const hasMaterials = mat0 !== '' || mat1 !== '';
+              const hasMaterials = !monster.isSeed && (mat0 !== '' || mat1 !== '');
+              const rate = ratesMap.get(monster.id) ?? null;
 
               return (
                 <article
@@ -405,7 +528,12 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
                   }
                 >
                   <div className="monster-card-head">
-                    <h2 className="monster-card-name">{monster.name}</h2>
+                    <div className="monster-card-name-wrap">
+                      <h2 className="monster-card-name">{monster.name}</h2>
+                      {monster.isSeed && (
+                        <span className="badge badge-seed">種</span>
+                      )}
+                    </div>
                     <div className="badge-group">
                       {monster.rank !== null && (
                         <span className="badge badge-rank">
@@ -421,6 +549,16 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
                           }`}
                         >
                           Cost {monster.cost}
+                        </span>
+                      )}
+                      {monster.hp !== null && (
+                        <span className="badge badge-hp">HP {monster.hp}</span>
+                      )}
+                      {rate !== null ? (
+                        <span className="badge badge-rate">Rate {rate}</span>
+                      ) : (
+                        <span className="badge badge-rate-undef">
+                          Rate 不定
                         </span>
                       )}
                     </div>

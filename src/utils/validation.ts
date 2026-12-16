@@ -44,11 +44,28 @@ export function parseCostInput(
   return { value: num };
 }
 
+export function parseHpInput(raw: string): { value: number | null; error?: string } {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return { value: null };
+  }
+  const normalized = toHalfWidthDigits(trimmed);
+  if (!/^\d+$/.test(normalized)) {
+    return { value: null, error: 'HPは0以上の整数で入力してください。' };
+  }
+  const num = Number(normalized);
+  if (!Number.isSafeInteger(num) || num < 0) {
+    return { value: null, error: 'HPは0以上の整数で入力してください。' };
+  }
+  return { value: num };
+}
+
 export interface MonsterDraftInput {
   name: string;
   rankInput: string;
   costInput: string;
   costIsX: boolean;
+  hpInput: string;
   traits: NamedEntry[];
   skills: NamedEntry[];
 }
@@ -57,6 +74,7 @@ export interface MonsterValidationErrors {
   name?: string;
   rank?: string;
   cost?: string;
+  hp?: string;
   traits?: string;
   skills?: string;
 }
@@ -76,6 +94,7 @@ export function validateMonsterDraft(draft: MonsterDraftInput): {
   errors: MonsterValidationErrors;
   rankValue: number | null;
   costValue: MonsterCost;
+  hpValue: number | null;
 } {
   const errors: MonsterValidationErrors = {};
 
@@ -91,6 +110,11 @@ export function validateMonsterDraft(draft: MonsterDraftInput): {
   const costResult = parseCostInput(draft.costInput, draft.costIsX);
   if (costResult.error) {
     errors.cost = costResult.error;
+  }
+
+  const hpResult = parseHpInput(draft.hpInput);
+  if (hpResult.error) {
+    errors.hp = hpResult.error;
   }
 
   const hasTraitWithoutName = draft.traits.some(
@@ -112,5 +136,6 @@ export function validateMonsterDraft(draft: MonsterDraftInput): {
     errors,
     rankValue: rankResult.value,
     costValue: costResult.value,
+    hpValue: hpResult.value,
   };
 }

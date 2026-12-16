@@ -1,4 +1,5 @@
 import type { Monster, MonsterFilter, MonsterSort } from '../types';
+import { calculateMonsterRates } from './breeding';
 import { hiraganaToKatakana, normalizeText } from './suggest';
 import { toHalfWidthDigits } from './validation';
 
@@ -13,6 +14,13 @@ export function defaultFilter(): MonsterFilter {
     costMode: 'all',
     costMin: '',
     costMax: '',
+    hpMin: '',
+    hpMax: '',
+    hpUnsetOnly: false,
+    rateMin: '',
+    rateMax: '',
+    rateUnsetOnly: false,
+    seedFilter: 'all',
     traitQuery: '',
     skillQuery: '',
     materialQuery: '',
@@ -30,10 +38,17 @@ export function defaultSort(): MonsterSort {
 export function countActiveFilters(filter: MonsterFilter): number {
   let count = 0;
   if (filter.species.length > 0) count += 1;
+  if (filter.seedFilter !== 'all') count += 1;
   if (filter.rankUnsetOnly || filter.rankMin.trim() !== '' || filter.rankMax.trim() !== '') {
     count += 1;
   }
   if (filter.costMode !== 'all') count += 1;
+  if (filter.hpUnsetOnly || filter.hpMin.trim() !== '' || filter.hpMax.trim() !== '') {
+    count += 1;
+  }
+  if (filter.rateUnsetOnly || filter.rateMin.trim() !== '' || filter.rateMax.trim() !== '') {
+    count += 1;
+  }
   if (filter.traitQuery.trim() !== '') count += 1;
   if (filter.skillQuery.trim() !== '') count += 1;
   if (filter.materialQuery.trim() !== '') count += 1;
@@ -59,12 +74,18 @@ function parseOptionalInt(raw: string): number | null {
 
 export function filterMonsters(
   monsters: Monster[],
-  filter: MonsterFilter
+  filter: MonsterFilter,
+  ratesMap?: Map<string, number | null>
 ): Monster[] {
+  const rates = ratesMap ?? calculateMonsterRates(monsters);
   const rankMin = parseOptionalInt(filter.rankMin);
   const rankMax = parseOptionalInt(filter.rankMax);
   const costMin = parseOptionalInt(filter.costMin);
   const costMax = parseOptionalInt(filter.costMax);
+  const hpMin = parseOptionalInt(filter.hpMin);
+  const hpMax = parseOptionalInt(filter.hpMax);
+  const rateMin = parseOptionalInt(filter.rateMin);
+  const rateMax = parseOptionalInt(filter.rateMax);
 
   return monsters.filter((monster) => {
     if (filter.query.trim() !== '') {
@@ -91,6 +112,13 @@ export function filterMonsters(
       if (!matched) return false;
     }
 
+    if (filter.seedFilter === 'seed' && !monster.isSeed) {
+      return false;
+    }
+    if (filter.seedFilter === 'non-seed' && monster.isSeed) {
+      return false;
+    }
+
     if (filter.rankUnsetOnly) {
       if (monster.rank !== null) return false;
     } else if (rankMin !== null || rankMax !== null) {
@@ -107,6 +135,23 @@ export function filterMonsters(
       if (typeof monster.cost !== 'number') return false;
       if (costMin !== null && monster.cost < costMin) return false;
       if (costMax !== null && monster.cost > costMax) return false;
+    }
+
+    if (filter.hpUnsetOnly) {
+      if (monster.hp !== null) return false;
+    } else if (hpMin !== null || hpMax !== null) {
+      if (monster.hp === null) return false;
+      if (hpMin !== null && monster.hp < hpMin) return false;
+      if (hpMax !== null && monster.hp > hpMax) return false;
+    }
+
+    const rate = rates.get(monster.id) ?? null;
+    if (filter.rateUnsetOnly) {
+      if (rate !== null) return false;
+    } else if (rateMin !== null || rateMax !== null) {
+      if (rate === null) return false;
+      if (rateMin !== null && rate < rateMin) return false;
+      if (rateMax !== null && rate > rateMax) return false;
     }
 
     if (filter.traitQuery.trim() !== '') {
@@ -155,7 +200,12 @@ function compareNullableNumbers(
   return direction === 'asc' ? a - b : b - a;
 }
 
-export function sortMonsters(monsters: Monster[], sort: MonsterSort): Monster[] {
+export function sortMonsters(
+  monsters: Monster[],
+  sort: MonsterSort,
+  ratesMap?: Map<string, number | null>
+): Monster[] {
+  const rates = ratesMap ?? calculateMonsterRates(monsters);
   const copy = [...monsters];
   const dir = sort.direction === 'asc' ? 1 : -1;
 
@@ -173,6 +223,15 @@ export function sortMonsters(monsters: Monster[], sort: MonsterSort): Monster[] 
         const numA = a.cost === null ? null : a.cost === 'X' ? Infinity : a.cost;
         const numB = b.cost === null ? null : b.cost === 'X' ? Infinity : b.cost;
         cmp = compareNullableNumbers(numA, numB, sort.direction);
+        break;
+      }
+      case 'hp':
+        cmp = compareNullableNumbers(a.hp, b.hp, sort.direction);
+        break;
+      case 'rate': {
+        const rateA = rates.get(a.id) ?? null;
+        const rateB = rates.get(b.id) ?? null;
+        cmp = compareNullableNumbers(rateA, rateB, sort.direction);
         break;
       }
       case 'species': {

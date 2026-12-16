@@ -3,6 +3,7 @@ import type { Monster, Project } from '../types';
 import { propagateMonsterRename } from '../utils/breeding';
 import {
   createSampleProject,
+  deleteProjectViewState,
   generateId,
   loadAppData,
   mergeProjects,
@@ -53,6 +54,7 @@ export function useAppStore() {
 
   const deleteProject = useCallback((projectId: string): void => {
     setProjects((prev) => prev.filter((p) => p.id !== projectId));
+    deleteProjectViewState(projectId);
   }, []);
 
   const addMonster = useCallback(

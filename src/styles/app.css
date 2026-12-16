@@ -159,6 +159,7 @@ select {
   border: 1px solid transparent;
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease, transform 0.1s ease;
 }
@@ -383,9 +384,17 @@ select {
 /* Monster list card */
 .monster-card-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
+}
+
+.monster-card-name-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
 }
 
 .monster-card-name {
@@ -398,7 +407,6 @@ select {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  flex-shrink: 0;
 }
 
 .badge {
@@ -428,6 +436,26 @@ select {
 .badge-cost-x {
   background: var(--cost-x-bg);
   color: var(--cost-x-text);
+}
+
+.badge-hp {
+  background: #fff0f6;
+  color: #c2255c;
+}
+
+.badge-rate {
+  background: #e7f5ff;
+  color: #1971c2;
+}
+
+.badge-rate-undef {
+  background: #edf0f5;
+  color: var(--text-muted);
+}
+
+.badge-seed {
+  background: #ebfbee;
+  color: #2b8a3e;
 }
 
 .badge-muted {
@@ -1344,6 +1372,74 @@ select {
 .range-sep {
   color: var(--text-muted);
   font-weight: 700;
+}
+
+/* Seed & Rate Form Controls */
+.seed-toggle-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  margin-top: 10px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  cursor: pointer;
+}
+
+.seed-toggle-card input[type='checkbox'] {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.seed-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.seed-toggle-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.seed-toggle-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rate-preview-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-sm);
+  background: #f0f6ff;
+  border: 1px solid #d0ebff;
+}
+
+.rate-preview-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.rate-preview-undef {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rate-preview-hint {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 /* Toast */

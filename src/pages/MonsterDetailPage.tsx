@@ -18,7 +18,11 @@ import {
   buildProjectPath,
   navigate,
 } from '../router';
-import { findMonsterByName, getDerivedMonsters } from '../utils/breeding';
+import {
+  calculateMonsterRates,
+  findMonsterByName,
+  getDerivedMonsters,
+} from '../utils/breeding';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface MonsterDetailPageProps {
@@ -40,6 +44,13 @@ export const MonsterDetailPage: React.FC<MonsterDetailPageProps> = ({
     () => getDerivedMonsters(project.monsters, monster.name),
     [project.monsters, monster.name]
   );
+
+  const ratesMap = useMemo(
+    () => calculateMonsterRates(project.monsters),
+    [project.monsters]
+  );
+
+  const rate = ratesMap.get(monster.id) ?? null;
 
   const materialSlots = monster.breedingMaterials.map((rawName, index) => {
     const trimmed = rawName.trim();
@@ -95,7 +106,12 @@ export const MonsterDetailPage: React.FC<MonsterDetailPageProps> = ({
         {/* 基本ステータス */}
         <section className="detail-card">
           <div className="detail-title-row">
-            <h2 className="detail-monster-name">{monster.name}</h2>
+            <div className="monster-card-name-wrap">
+              <h2 className="detail-monster-name">{monster.name}</h2>
+              {monster.isSeed && (
+                <span className="badge badge-seed badge-lg">種</span>
+              )}
+            </div>
           </div>
 
           <div className="stats-grid">
@@ -125,6 +141,35 @@ export const MonsterDetailPage: React.FC<MonsterDetailPageProps> = ({
                   </span>
                 ) : (
                   <span className="muted-value">未設定</span>
+                )}
+              </span>
+            </div>
+
+            <div className="stat-box">
+              <span className="stat-box-label">HP</span>
+              <span className="stat-box-value">
+                {monster.hp !== null ? (
+                  <span className="badge badge-hp badge-lg">
+                    HP {monster.hp}
+                  </span>
+                ) : (
+                  <span className="muted-value">未設定</span>
+                )}
+              </span>
+            </div>
+
+            <div className="stat-box">
+              <span className="stat-box-label">レート</span>
+              <span className="stat-box-value">
+                {rate !== null ? (
+                  <span className="badge badge-rate badge-lg">
+                    レート {rate}
+                    {monster.isSeed ? '（種）' : ''}
+                  </span>
+                ) : (
+                  <span className="badge badge-rate-undef badge-lg">
+                    不定
+                  </span>
                 )}
               </span>
             </div>
@@ -202,59 +247,76 @@ export const MonsterDetailPage: React.FC<MonsterDetailPageProps> = ({
             <GitMerge size={18} className="section-icon" />
             <h3 className="section-title">配合素材モンスター</h3>
           </div>
-          {materialSlots.every((s) => s.name === '') ? (
+          {monster.isSeed ? (
+            <p className="muted-value">
+              「種」属性のため配合では作成できません（レート: 1）
+            </p>
+          ) : materialSlots.every((s) => s.name === '') ? (
             <p className="muted-value">配合素材は設定されていません</p>
           ) : (
             <div className="material-slots-list">
-              {materialSlots.map((slot) => (
-                <div key={slot.index} className="material-slot-row">
-                  <span className="slot-badge">素材 {slot.index + 1}</span>
-                  {slot.name === '' ? (
-                    <span className="muted-value">未設定</span>
-                  ) : slot.linked ? (
-                    <button
-                      type="button"
-                      className="linked-monster-btn"
-                      onClick={() =>
-                        navigate(
-                          buildMonsterDetailPath(project.id, slot.linked!.id)
-                        )
-                      }
-                    >
-                      <div className="linked-monster-main">
-                        <span className="linked-monster-name">
-                          {slot.linked.name}
-                        </span>
-                        <span className="linked-monster-meta">
-                          {slot.linked.rank !== null && `R${slot.linked.rank}`}
-                          {slot.linked.rank !== null &&
-                            slot.linked.species.length > 0 &&
-                            ' / '}
-                          {slot.linked.species.join('・')}
-                        </span>
-                      </div>
-                      <ArrowRight size={16} />
-                    </button>
-                  ) : (
-                    <div className="unregistered-material">
-                      <div className="unregistered-info">
-                        <span className="linked-monster-name">{slot.name}</span>
-                        <span className="badge badge-muted">未登録</span>
-                      </div>
+              {materialSlots.map((slot) => {
+                const linkedRate = slot.linked
+                  ? ratesMap.get(slot.linked.id) ?? null
+                  : null;
+                return (
+                  <div key={slot.index} className="material-slot-row">
+                    <span className="slot-badge">素材 {slot.index + 1}</span>
+                    {slot.name === '' ? (
+                      <span className="muted-value">未設定</span>
+                    ) : slot.linked ? (
                       <button
                         type="button"
-                        className="btn-create-inline"
+                        className="linked-monster-btn"
                         onClick={() =>
-                          navigate(buildMonsterNewPath(project.id, slot.name))
+                          navigate(
+                            buildMonsterDetailPath(project.id, slot.linked!.id)
+                          )
                         }
                       >
-                        <Plus size={14} />
-                        <span>作成</span>
+                        <div className="linked-monster-main">
+                          <span className="linked-monster-name">
+                            {slot.linked.name}
+                          </span>
+                          <span className="linked-monster-meta">
+                            {[
+                              slot.linked.rank !== null
+                                ? `R${slot.linked.rank}`
+                                : null,
+                              linkedRate !== null
+                                ? `Rate ${linkedRate}`
+                                : 'Rate 不定',
+                              slot.linked.species.length > 0
+                                ? slot.linked.species.join('・')
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' / ')}
+                          </span>
+                        </div>
+                        <ArrowRight size={16} />
                       </button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                    ) : (
+                      <div className="unregistered-material">
+                        <div className="unregistered-info">
+                          <span className="linked-monster-name">{slot.name}</span>
+                          <span className="badge badge-muted">未登録</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-create-inline"
+                          onClick={() =>
+                            navigate(buildMonsterNewPath(project.id, slot.name))
+                          }
+                        >
+                          <Plus size={14} />
+                          <span>作成</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
@@ -273,40 +335,55 @@ export const MonsterDetailPage: React.FC<MonsterDetailPageProps> = ({
             </p>
           ) : (
             <div className="derived-list">
-              {derivedMonsters.map(({ monster: child, partnerName }) => (
-                <button
-                  key={child.id}
-                  type="button"
-                  className="derived-card-btn"
-                  onClick={() =>
-                    navigate(buildMonsterDetailPath(project.id, child.id))
-                  }
-                >
-                  <div className="derived-card-info">
-                    <div className="derived-card-top">
-                      <span className="derived-name">{child.name}</span>
-                      <div className="badge-group">
-                        {child.rank !== null && (
-                          <span className="badge badge-rank">R{child.rank}</span>
-                        )}
-                        {child.cost !== null && (
-                          <span
-                            className={`badge ${
-                              child.cost === 'X' ? 'badge-cost-x' : 'badge-cost'
-                            }`}
-                          >
-                            Cost {child.cost}
-                          </span>
-                        )}
+              {derivedMonsters.map(({ monster: child, partnerName }) => {
+                const childRate = ratesMap.get(child.id) ?? null;
+                return (
+                  <button
+                    key={child.id}
+                    type="button"
+                    className="derived-card-btn"
+                    onClick={() =>
+                      navigate(buildMonsterDetailPath(project.id, child.id))
+                    }
+                  >
+                    <div className="derived-card-info">
+                      <div className="derived-card-top">
+                        <span className="derived-name">{child.name}</span>
+                        <div className="badge-group">
+                          {child.rank !== null && (
+                            <span className="badge badge-rank">R{child.rank}</span>
+                          )}
+                          {child.cost !== null && (
+                            <span
+                              className={`badge ${
+                                child.cost === 'X' ? 'badge-cost-x' : 'badge-cost'
+                              }`}
+                            >
+                              Cost {child.cost}
+                            </span>
+                          )}
+                          {child.hp !== null && (
+                            <span className="badge badge-hp">HP {child.hp}</span>
+                          )}
+                          {childRate !== null ? (
+                            <span className="badge badge-rate">
+                              Rate {childRate}
+                            </span>
+                          ) : (
+                            <span className="badge badge-rate-undef">
+                              Rate 不定
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="derived-formula">
+                        {monster.name} × {partnerName || '未設定'}
                       </div>
                     </div>
-                    <div className="derived-formula">
-                      {monster.name} × {partnerName || '未設定'}
-                    </div>
-                  </div>
-                  <ArrowRight size={18} className="card-chevron" />
-                </button>
-              ))}
+                    <ArrowRight size={18} className="card-chevron" />
+                  </button>
+                );
+              })}
             </div>
           )}
         </section>

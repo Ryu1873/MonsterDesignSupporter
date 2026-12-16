@@ -74,3 +74,86 @@ export function propagateMonsterRename(
 
   return changed ? updated : monsters;
 }
+
+/**
+ * Computes breeding rates for every monster using iterative fixed-point propagation.
+ * - Seed monsters (`isSeed: true`) have rate 1.
+ * - Non-seed monsters have rate = parent1Rate + parent2Rate when both breeding
+ *   materials are registered monsters with defined numeric rates.
+ * - Otherwise (missing parent, unregistered parent, undefined parent rate, or cycle)
+ *   the rate is `null` (不定).
+ */
+export function calculateMonsterRates(
+  monsters: Monster[]
+): Map<string, number | null> {
+  const rates = new Map<string, number | null>();
+  const nameToMonster = new Map<string, Monster>();
+
+  for (const m of monsters) {
+    rates.set(m.id, m.isSeed ? 1 : null);
+    const trimmed = m.name.trim();
+    if (trimmed !== '' && !nameToMonster.has(trimmed)) {
+      nameToMonster.set(trimmed, m);
+    }
+  }
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const m of monsters) {
+      if (m.isSeed || rates.get(m.id) !== null) {
+        continue;
+      }
+      const mat0 = (m.breedingMaterials[0] ?? '').trim();
+      const mat1 = (m.breedingMaterials[1] ?? '').trim();
+      if (mat0 === '' || mat1 === '') {
+        continue;
+      }
+      const p0 = nameToMonster.get(mat0);
+      const p1 = nameToMonster.get(mat1);
+      if (!p0 || !p1) {
+        continue;
+      }
+      const r0 = rates.get(p0.id) ?? null;
+      const r1 = rates.get(p1.id) ?? null;
+      if (r0 !== null && r1 !== null) {
+        rates.set(m.id, r0 + r1);
+        changed = true;
+      }
+    }
+  }
+
+  return rates;
+}
+
+export function previewDraftMonsterRate(
+  monsters: Monster[],
+  draft: {
+    id?: string;
+    isSeed: boolean;
+    breedingMaterials: [string, string];
+  }
+): { rate: number | null; parentRates: [number | null, number | null] } {
+  if (draft.isSeed) {
+    return { rate: 1, parentRates: [null, null] };
+  }
+
+  const ratesMap = calculateMonsterRates(monsters);
+  const mat0 = draft.breedingMaterials[0].trim();
+  const mat1 = draft.breedingMaterials[1].trim();
+
+  const resolveParentRate = (parentName: string): number | null => {
+    if (parentName === '') return null;
+    const parent = findMonsterByName(monsters, parentName);
+    if (!parent) return null;
+    if (draft.id && parent.id === draft.id) return null;
+    return ratesMap.get(parent.id) ?? null;
+  };
+
+  const r0 = resolveParentRate(mat0);
+  const r1 = resolveParentRate(mat1);
+  return {
+    rate: r0 !== null && r1 !== null ? r0 + r1 : null,
+    parentRates: [r0, r1],
+  };
+}

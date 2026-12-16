@@ -12,6 +12,8 @@ export interface Monster {
   species: string[];
   rank: number | null;
   cost: MonsterCost;
+  hp: number | null;
+  isSeed: boolean;
   traits: NamedEntry[];
   skills: NamedEntry[];
   breedingMaterials: [string, string];
@@ -39,6 +41,8 @@ export type SortField =
   | 'name'
   | 'rank'
   | 'cost'
+  | 'hp'
+  | 'rate'
   | 'species'
   | 'traitsCount'
   | 'skillsCount';
@@ -60,10 +64,22 @@ export interface MonsterFilter {
   costMode: 'all' | 'range' | 'x' | 'unset';
   costMin: string;
   costMax: string;
+  hpMin: string;
+  hpMax: string;
+  hpUnsetOnly: boolean;
+  rateMin: string;
+  rateMax: string;
+  rateUnsetOnly: boolean;
+  seedFilter: 'all' | 'seed' | 'non-seed';
   traitQuery: string;
   skillQuery: string;
   materialQuery: string;
   hasBreeding: 'all' | 'yes' | 'no';
+}
+
+export interface ProjectViewState {
+  filter: MonsterFilter;
+  sort: MonsterSort;
 }
 
 export type ExportPayload =

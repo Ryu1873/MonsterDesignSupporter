@@ -122,6 +122,31 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
             )}
           </div>
 
+          {/* 種属性 */}
+          <div className="filter-section">
+            <span className="filter-label">種属性</span>
+            <div className="chip-select-wrap">
+              {(
+                [
+                  { id: 'all', label: 'すべて' },
+                  { id: 'seed', label: '種のみ' },
+                  { id: 'non-seed', label: '種以外' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`chip-toggle ${draft.seedFilter === opt.id ? 'is-selected' : ''}`}
+                  onClick={() =>
+                    setDraft((prev) => ({ ...prev, seedFilter: opt.id }))
+                  }
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* ランク */}
           <div className="filter-section">
             <div className="filter-section-head">
@@ -218,6 +243,100 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                   value={draft.costMax}
                   onChange={(e) =>
                     setDraft((prev) => ({ ...prev, costMax: e.target.value }))
+                  }
+                />
+              </div>
+            )}
+          </div>
+
+          {/* HP */}
+          <div className="filter-section">
+            <div className="filter-section-head">
+              <span className="filter-label">HP</span>
+              <label className="checkbox-inline">
+                <input
+                  type="checkbox"
+                  checked={draft.hpUnsetOnly}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      hpUnsetOnly: e.target.checked,
+                    }))
+                  }
+                />
+                <span>未設定のみ</span>
+              </label>
+            </div>
+            {!draft.hpUnsetOnly && (
+              <div className="range-row">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  className="form-input"
+                  placeholder="最小 (0以上)"
+                  value={draft.hpMin}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, hpMin: e.target.value }))
+                  }
+                />
+                <span className="range-sep">〜</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  className="form-input"
+                  placeholder="最大"
+                  value={draft.hpMax}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, hpMax: e.target.value }))
+                  }
+                />
+              </div>
+            )}
+          </div>
+
+          {/* レート */}
+          <div className="filter-section">
+            <div className="filter-section-head">
+              <span className="filter-label">レート</span>
+              <label className="checkbox-inline">
+                <input
+                  type="checkbox"
+                  checked={draft.rateUnsetOnly}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      rateUnsetOnly: e.target.checked,
+                    }))
+                  }
+                />
+                <span>不定のみ</span>
+              </label>
+            </div>
+            {!draft.rateUnsetOnly && (
+              <div className="range-row">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  className="form-input"
+                  placeholder="最小 (1以上)"
+                  value={draft.rateMin}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, rateMin: e.target.value }))
+                  }
+                />
+                <span className="range-sep">〜</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  className="form-input"
+                  placeholder="最大"
+                  value={draft.rateMax}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, rateMax: e.target.value }))
                   }
                 />
               </div>

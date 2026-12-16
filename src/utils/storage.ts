@@ -3,11 +3,30 @@ import type {
   ExportPayload,
   Monster,
   MonsterCost,
+  MonsterFilter,
+  MonsterSort,
   NamedEntry,
   Project,
+  ProjectViewState,
+  SortField,
 } from '../types';
+import { defaultFilter, defaultSort } from './filterSort';
 
 export const STORAGE_KEY = 'monster_design_supporter_v1';
+export const VIEW_STATE_STORAGE_KEY = 'monster_design_supporter_view_state_v1';
+
+const VALID_SORT_FIELDS: ReadonlySet<SortField> = new Set<SortField>([
+  'updatedAt',
+  'createdAt',
+  'name',
+  'rank',
+  'cost',
+  'hp',
+  'rate',
+  'species',
+  'traitsCount',
+  'skillsCount',
+]);
 
 export function generateId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -57,6 +76,13 @@ function normalizeCost(raw: unknown): MonsterCost {
   return null;
 }
 
+function normalizeHp(raw: unknown): number | null {
+  if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0) {
+    return raw;
+  }
+  return null;
+}
+
 function normalizeMonster(raw: unknown, fallbackNow: string): Monster | null {
   if (!isRecord(raw)) return null;
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
@@ -85,6 +111,8 @@ function normalizeMonster(raw: unknown, fallbackNow: string): Monster | null {
     species,
     rank: normalizeRank(raw.rank),
     cost: normalizeCost(raw.cost),
+    hp: normalizeHp(raw.hp),
+    isSeed: raw.isSeed === true,
     traits: normalizeNamedEntries(raw.traits),
     skills: normalizeNamedEntries(raw.skills),
     breedingMaterials: [mat0, mat1],
@@ -302,6 +330,8 @@ export function createSampleProject(): Project {
         species: ['スライム'],
         rank: 5,
         cost: 1,
+        hp: 30,
+        isSeed: true,
         traits: [
           {
             id: generateId(),
@@ -331,6 +361,8 @@ export function createSampleProject(): Project {
         species: ['悪魔', '飛行'],
         rank: 8,
         cost: 2,
+        hp: 40,
+        isSeed: true,
         traits: [
           {
             id: generateId(),
@@ -355,6 +387,8 @@ export function createSampleProject(): Project {
         species: ['物質'],
         rank: 25,
         cost: 4,
+        hp: 180,
+        isSeed: true,
         traits: [
           {
             id: generateId(),
@@ -389,6 +423,8 @@ export function createSampleProject(): Project {
         species: ['スライム'],
         rank: 35,
         cost: 5,
+        hp: 220,
+        isSeed: false,
         traits: [
           {
             id: generateId(),
@@ -423,6 +459,8 @@ export function createSampleProject(): Project {
         species: ['スライム', 'ドラゴン'],
         rank: 28,
         cost: 3,
+        hp: 140,
+        isSeed: false,
         traits: [
           {
             id: generateId(),
@@ -447,6 +485,8 @@ export function createSampleProject(): Project {
         species: ['物質', '神獣'],
         rank: 72,
         cost: 'X',
+        hp: 450,
+        isSeed: false,
         traits: [
           {
             id: generateId(),
@@ -477,4 +517,127 @@ export function createSampleProject(): Project {
       },
     ],
   };
+}
+
+function readAllViewStates(): Record<string, unknown> {
+  try {
+    const raw = window.localStorage.getItem(VIEW_STATE_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeAllViewStates(states: Record<string, unknown>): void {
+  try {
+    window.localStorage.setItem(VIEW_STATE_STORAGE_KEY, JSON.stringify(states));
+  } catch {
+    // Ignore storage errors cleanly
+  }
+}
+
+function normalizeViewFilter(raw: unknown): MonsterFilter {
+  const base = defaultFilter();
+  if (!isRecord(raw)) return base;
+
+  return {
+    query: typeof raw.query === 'string' ? raw.query : base.query,
+    species: Array.isArray(raw.species)
+      ? raw.species.filter((s): s is string => typeof s === 'string')
+      : base.species,
+    speciesMatchMode:
+      raw.speciesMatchMode === 'and' || raw.speciesMatchMode === 'or'
+        ? raw.speciesMatchMode
+        : base.speciesMatchMode,
+    rankMin: typeof raw.rankMin === 'string' ? raw.rankMin : base.rankMin,
+    rankMax: typeof raw.rankMax === 'string' ? raw.rankMax : base.rankMax,
+    rankUnsetOnly:
+      typeof raw.rankUnsetOnly === 'boolean'
+        ? raw.rankUnsetOnly
+        : base.rankUnsetOnly,
+    costMode:
+      raw.costMode === 'all' ||
+      raw.costMode === 'range' ||
+      raw.costMode === 'x' ||
+      raw.costMode === 'unset'
+        ? raw.costMode
+        : base.costMode,
+    costMin: typeof raw.costMin === 'string' ? raw.costMin : base.costMin,
+    costMax: typeof raw.costMax === 'string' ? raw.costMax : base.costMax,
+    hpMin: typeof raw.hpMin === 'string' ? raw.hpMin : base.hpMin,
+    hpMax: typeof raw.hpMax === 'string' ? raw.hpMax : base.hpMax,
+    hpUnsetOnly:
+      typeof raw.hpUnsetOnly === 'boolean' ? raw.hpUnsetOnly : base.hpUnsetOnly,
+    rateMin: typeof raw.rateMin === 'string' ? raw.rateMin : base.rateMin,
+    rateMax: typeof raw.rateMax === 'string' ? raw.rateMax : base.rateMax,
+    rateUnsetOnly:
+      typeof raw.rateUnsetOnly === 'boolean'
+        ? raw.rateUnsetOnly
+        : base.rateUnsetOnly,
+    seedFilter:
+      raw.seedFilter === 'all' ||
+      raw.seedFilter === 'seed' ||
+      raw.seedFilter === 'non-seed'
+        ? raw.seedFilter
+        : base.seedFilter,
+    traitQuery:
+      typeof raw.traitQuery === 'string' ? raw.traitQuery : base.traitQuery,
+    skillQuery:
+      typeof raw.skillQuery === 'string' ? raw.skillQuery : base.skillQuery,
+    materialQuery:
+      typeof raw.materialQuery === 'string'
+        ? raw.materialQuery
+        : base.materialQuery,
+    hasBreeding:
+      raw.hasBreeding === 'all' ||
+      raw.hasBreeding === 'yes' ||
+      raw.hasBreeding === 'no'
+        ? raw.hasBreeding
+        : base.hasBreeding,
+  };
+}
+
+function normalizeViewSort(raw: unknown): MonsterSort {
+  const base = defaultSort();
+  if (!isRecord(raw)) return base;
+  const field =
+    typeof raw.field === 'string' && VALID_SORT_FIELDS.has(raw.field as SortField)
+      ? (raw.field as SortField)
+      : base.field;
+  const direction =
+    raw.direction === 'asc' || raw.direction === 'desc'
+      ? raw.direction
+      : base.direction;
+  return { field, direction };
+}
+
+export function loadProjectViewState(projectId: string): ProjectViewState {
+  const all = readAllViewStates();
+  const entry = all[projectId];
+  if (!isRecord(entry)) {
+    return { filter: defaultFilter(), sort: defaultSort() };
+  }
+  return {
+    filter: normalizeViewFilter(entry.filter),
+    sort: normalizeViewSort(entry.sort),
+  };
+}
+
+export function saveProjectViewState(
+  projectId: string,
+  state: ProjectViewState
+): void {
+  const all = readAllViewStates();
+  all[projectId] = state;
+  writeAllViewStates(all);
+}
+
+export function deleteProjectViewState(projectId: string): void {
+  const all = readAllViewStates();
+  if (projectId in all) {
+    delete all[projectId];
+    writeAllViewStates(all);
+  }
 }

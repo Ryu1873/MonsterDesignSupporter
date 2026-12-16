@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { Monster, Project } from '../types';
 import {
   parseCostInput,
+  parseHpInput,
   parseRankInput,
   validateMonsterDraft,
 } from '../utils/validation';
@@ -10,8 +11,10 @@ import {
   getSpeciesSuggestions,
 } from '../utils/suggest';
 import {
+  calculateMonsterRates,
   findMonsterByName,
   getDerivedMonsters,
+  previewDraftMonsterRate,
   propagateMonsterRename,
 } from '../utils/breeding';
 import {
@@ -24,8 +27,11 @@ import {
   createExportAllJson,
   createExportProjectJson,
   createSampleProject,
+  deleteProjectViewState,
+  loadProjectViewState,
   mergeProjects,
   parseImportJson,
+  saveProjectViewState,
 } from '../utils/storage';
 
 function makeMonster(overrides: Partial<Monster>): Monster {
@@ -35,6 +41,8 @@ function makeMonster(overrides: Partial<Monster>): Monster {
     species: overrides.species ?? [],
     rank: overrides.rank ?? null,
     cost: overrides.cost ?? null,
+    hp: overrides.hp ?? null,
+    isSeed: overrides.isSeed ?? false,
     traits: overrides.traits ?? [],
     skills: overrides.skills ?? [],
     breedingMaterials: overrides.breedingMaterials ?? ['', ''],
@@ -70,12 +78,23 @@ describe('validation', () => {
     expect(parseCostInput('abc', false).error).toBeTruthy();
   });
 
+  it('parses HP correctly (blank, 0+, full-width, invalid)', () => {
+    expect(parseHpInput('')).toEqual({ value: null });
+    expect(parseHpInput('0')).toEqual({ value: 0 });
+    expect(parseHpInput('250')).toEqual({ value: 250 });
+    expect(parseHpInput('１５０')).toEqual({ value: 150 });
+    expect(parseHpInput('-10').error).toBeTruthy();
+    expect(parseHpInput('12.5').error).toBeTruthy();
+    expect(parseHpInput('abc').error).toBeTruthy();
+  });
+
   it('validates required monster name and trait/skill name rules', () => {
     const invalid = validateMonsterDraft({
       name: '   ',
       rankInput: '10',
       costInput: '2',
       costIsX: false,
+      hpInput: '100',
       traits: [{ id: 't1', name: '', description: '説明だけ' }],
       skills: [{ id: 's1', name: '', description: '説明だけ' }],
     });
@@ -89,12 +108,14 @@ describe('validation', () => {
       rankInput: '',
       costInput: '',
       costIsX: false,
+      hpInput: '50',
       traits: [{ id: 't1', name: '', description: '' }],
       skills: [],
     });
     expect(valid.valid).toBe(true);
     expect(valid.rankValue).toBeNull();
     expect(valid.costValue).toBeNull();
+    expect(valid.hpValue).toBe(50);
   });
 });
 
@@ -165,6 +186,88 @@ describe('breeding utilities', () => {
       'ベリースライム',
     ]);
     expect(updated[3].breedingMaterials).toEqual(['ベリースライム', 'ドラキー']);
+  });
+
+  it('calculates monster rates for seeds, multi-tier children, undefined cases, and cycles', () => {
+    const tree: Monster[] = [
+      makeMonster({ id: 's1', name: 'スライム', isSeed: true }),
+      makeMonster({ id: 's2', name: 'ドラキー', isSeed: true }),
+      makeMonster({ id: 's3', name: 'ゴーレム', isSeed: true }),
+      makeMonster({
+        id: 'c1',
+        name: 'キングスライム',
+        isSeed: false,
+        breedingMaterials: ['スライム', 'スライム'],
+      }),
+      makeMonster({
+        id: 'c2',
+        name: 'ゴールデンゴーレム',
+        isSeed: false,
+        breedingMaterials: ['ゴーレム', 'キングスライム'],
+      }),
+      makeMonster({
+        id: 'u1',
+        name: '未定モンスター',
+        isSeed: false,
+        breedingMaterials: ['', ''],
+      }),
+      makeMonster({
+        id: 'u2',
+        name: '片親のみ',
+        isSeed: false,
+        breedingMaterials: ['スライム', ''],
+      }),
+      makeMonster({
+        id: 'u3',
+        name: '未登録親',
+        isSeed: false,
+        breedingMaterials: ['スライム', '幻の獣'],
+      }),
+      makeMonster({
+        id: 'u4',
+        name: '不定親の子',
+        isSeed: false,
+        breedingMaterials: ['スライム', '未定モンスター'],
+      }),
+      makeMonster({
+        id: 'cycA',
+        name: 'ループA',
+        isSeed: false,
+        breedingMaterials: ['ループB', 'スライム'],
+      }),
+      makeMonster({
+        id: 'cycB',
+        name: 'ループB',
+        isSeed: false,
+        breedingMaterials: ['ループA', 'ドラキー'],
+      }),
+    ];
+
+    const rates = calculateMonsterRates(tree);
+    expect(rates.get('s1')).toBe(1);
+    expect(rates.get('s2')).toBe(1);
+    expect(rates.get('s3')).toBe(1);
+    expect(rates.get('c1')).toBe(2);
+    expect(rates.get('c2')).toBe(3);
+    expect(rates.get('u1')).toBeNull();
+    expect(rates.get('u2')).toBeNull();
+    expect(rates.get('u3')).toBeNull();
+    expect(rates.get('u4')).toBeNull();
+    expect(rates.get('cycA')).toBeNull();
+    expect(rates.get('cycB')).toBeNull();
+
+    expect(
+      previewDraftMonsterRate(tree, {
+        isSeed: false,
+        breedingMaterials: ['キングスライム', 'ドラキー'],
+      })
+    ).toEqual({ rate: 3, parentRates: [2, 1] });
+    expect(
+      previewDraftMonsterRate(tree, {
+        isSeed: true,
+        breedingMaterials: ['', ''],
+      }).rate
+    ).toBe(1);
   });
 });
 
@@ -254,6 +357,106 @@ describe('filter & sort', () => {
     const byRankAsc = sortMonsters(monsters, { field: 'rank', direction: 'asc' });
     expect(byRankAsc[3].name).toBe('謎のモンスター');
   });
+
+  it('sorts and filters by HP, seed, and rate (placing undefined rate last in both asc and desc)', () => {
+    const rateSet: Monster[] = [
+      makeMonster({ id: 'seed1', name: 'スライム', isSeed: true, hp: 30 }),
+      makeMonster({ id: 'seed2', name: 'ゴーレム', isSeed: true, hp: 180 }),
+      makeMonster({
+        id: 'child2',
+        name: 'キングスライム',
+        isSeed: false,
+        hp: 220,
+        breedingMaterials: ['スライム', 'スライム'],
+      }),
+      makeMonster({
+        id: 'child3',
+        name: 'ゴールデンゴーレム',
+        isSeed: false,
+        hp: 450,
+        breedingMaterials: ['ゴーレム', 'キングスライム'],
+      }),
+      makeMonster({
+        id: 'undef',
+        name: 'あいうえお',
+        isSeed: false,
+        hp: null,
+        breedingMaterials: ['', ''],
+      }),
+    ];
+
+    const ratesMap = calculateMonsterRates(rateSet);
+
+    const byRateAsc = sortMonsters(
+      rateSet,
+      { field: 'rate', direction: 'asc' },
+      ratesMap
+    );
+    expect(byRateAsc.map((m) => m.name)).toEqual([
+      'ゴーレム',
+      'スライム',
+      'キングスライム',
+      'ゴールデンゴーレム',
+      'あいうえお',
+    ]);
+
+    const byRateDesc = sortMonsters(
+      rateSet,
+      { field: 'rate', direction: 'desc' },
+      ratesMap
+    );
+    expect(byRateDesc.map((m) => m.name)).toEqual([
+      'ゴールデンゴーレム',
+      'キングスライム',
+      'ゴーレム',
+      'スライム',
+      'あいうえお',
+    ]);
+
+    const byHpDesc = sortMonsters(
+      rateSet,
+      { field: 'hp', direction: 'desc' },
+      ratesMap
+    );
+    expect(byHpDesc.map((m) => m.name)).toEqual([
+      'ゴールデンゴーレム',
+      'キングスライム',
+      'ゴーレム',
+      'スライム',
+      'あいうえお',
+    ]);
+
+    const onlySeeds = filterMonsters(
+      rateSet,
+      { ...defaultFilter(), seedFilter: 'seed' },
+      ratesMap
+    );
+    expect(onlySeeds.map((m) => m.name)).toEqual(['スライム', 'ゴーレム']);
+
+    const rateRange = filterMonsters(
+      rateSet,
+      { ...defaultFilter(), rateMin: '2', rateMax: '3' },
+      ratesMap
+    );
+    expect(rateRange.map((m) => m.name)).toEqual([
+      'キングスライム',
+      'ゴールデンゴーレム',
+    ]);
+
+    const rateUndef = filterMonsters(
+      rateSet,
+      { ...defaultFilter(), rateUnsetOnly: true },
+      ratesMap
+    );
+    expect(rateUndef.map((m) => m.name)).toEqual(['あいうえお']);
+
+    const hpRange = filterMonsters(
+      rateSet,
+      { ...defaultFilter(), hpMin: '150', hpMax: '250' },
+      ratesMap
+    );
+    expect(hpRange.map((m) => m.name)).toEqual(['ゴーレム', 'キングスライム']);
+  });
 });
 
 describe('storage JSON export & import', () => {
@@ -282,5 +485,45 @@ describe('storage JSON export & import', () => {
     const merged = mergeProjects([p1], [p2]);
     expect(merged).toHaveLength(2);
     expect(merged[0].id).not.toBe(merged[1].id);
+  });
+});
+
+describe('project view state persistence', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        localStorage: {
+          getItem: (key: string) => store.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            store.set(key, value);
+          },
+          removeItem: (key: string) => {
+            store.delete(key);
+          },
+        },
+      },
+      configurable: true,
+    });
+  });
+
+  it('saves, loads, and deletes sort and filter state per project', () => {
+    const filter = {
+      ...defaultFilter(),
+      seedFilter: 'seed' as const,
+      hpMin: '100',
+    };
+    const sort = { field: 'rate' as const, direction: 'desc' as const };
+
+    saveProjectViewState('proj-1', { filter, sort });
+    const loaded = loadProjectViewState('proj-1');
+    expect(loaded.filter.seedFilter).toBe('seed');
+    expect(loaded.filter.hpMin).toBe('100');
+    expect(loaded.sort).toEqual(sort);
+
+    deleteProjectViewState('proj-1');
+    const afterDelete = loadProjectViewState('proj-1');
+    expect(afterDelete.sort).toEqual({ field: 'updatedAt', direction: 'desc' });
+    expect(afterDelete.filter.seedFilter).toBe('all');
   });
 });

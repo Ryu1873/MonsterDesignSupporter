@@ -7,6 +7,7 @@ import {
   buildProjectPath,
   navigate,
 } from '../router';
+import { previewDraftMonsterRate } from '../utils/breeding';
 import { getMonsterSuggestions, getSpeciesSuggestions } from '../utils/suggest';
 import {
   sanitizeNamedEntries,
@@ -48,6 +49,10 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
     if (!monster || monster.cost === null || monster.cost === 'X') return '';
     return String(monster.cost);
   });
+  const [hpInput, setHpInput] = useState(() =>
+    monster?.hp !== null && monster?.hp !== undefined ? String(monster.hp) : ''
+  );
+  const [isSeed, setIsSeed] = useState(() => monster?.isSeed ?? false);
   const [traits, setTraits] = useState<NamedEntry[]>(
     () => monster?.traits ?? []
   );
@@ -98,6 +103,16 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
     [material2, project.monsters, monster?.id]
   );
 
+  const ratePreview = useMemo(
+    () =>
+      previewDraftMonsterRate(project.monsters, {
+        id: monster?.id,
+        isSeed,
+        breedingMaterials: isSeed ? ['', ''] : [material1, material2],
+      }),
+    [project.monsters, monster?.id, isSeed, material1, material2]
+  );
+
   const addSpeciesValue = (raw: string) => {
     const trimmed = raw.trim();
     if (trimmed === '') return;
@@ -132,6 +147,7 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
       rankInput,
       costInput,
       costIsX,
+      hpInput,
       traits,
       skills,
     });
@@ -147,9 +163,11 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
       species: finalSpecies,
       rank: validation.rankValue,
       cost: validation.costValue,
+      hp: validation.hpValue,
+      isSeed,
       traits: sanitizeNamedEntries(traits),
       skills: sanitizeNamedEntries(skills),
-      breedingMaterials: [material1.trim(), material2.trim()],
+      breedingMaterials: isSeed ? ['', ''] : [material1.trim(), material2.trim()],
     };
 
     const saved = onSave(payload);
@@ -325,6 +343,28 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
                 {errors.cost && <p className="error-text">{errors.cost}</p>}
               </div>
             </div>
+
+            {/* HP */}
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label" htmlFor="monster-hp">
+                HP (0以上の整数・任意)
+              </label>
+              <input
+                id="monster-hp"
+                type="text"
+                inputMode="numeric"
+                className={`form-input ${errors.hp ? 'is-error' : ''}`}
+                placeholder="空欄可 (例: 120)"
+                value={hpInput}
+                onChange={(e) => {
+                  setHpInput(e.target.value);
+                  if (errors.hp) {
+                    setErrors((prev) => ({ ...prev, hp: '' }));
+                  }
+                }}
+              />
+              {errors.hp && <p className="error-text">{errors.hp}</p>}
+            </div>
           </section>
 
           {/* 特性 */}
@@ -487,44 +527,84 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
             )}
           </section>
 
-          {/* 配合素材モンスター */}
+          {/* 種属性・配合素材モンスター */}
           <section className="form-card">
-            <h2 className="form-section-title">配合素材モンスター（2つ・任意）</h2>
-            <p className="muted-hint" style={{ marginBottom: 12 }}>
-              途中まで入力すると登録済みモンスターのサジェストが表示されます。未登録のモンスター名もそのまま指定できます。
-            </p>
+            <h2 className="form-section-title">種属性・配合素材モンスター</h2>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="material-1">
-                配合素材 1
-              </label>
-              <PrefixSuggestInput
-                id="material-1"
-                value={material1}
-                onChange={setMaterial1}
-                suggestions={material1Suggestions}
-                onSelectSuggestion={(item) => setMaterial1(item.label)}
-                placeholder="例: スライム"
-                ariaLabel="配合素材 1"
-                allowClear
+            <label className="seed-toggle-card">
+              <input
+                type="checkbox"
+                checked={isSeed}
+                onChange={(e) => setIsSeed(e.target.checked)}
               />
+              <div className="seed-toggle-text">
+                <span className="seed-toggle-title">
+                  「種」属性（配合によって作れないモンスター）
+                </span>
+                <span className="seed-toggle-hint">
+                  種のレートは 1 になり、配合素材は設定しません
+                </span>
+              </div>
+            </label>
+
+            <div className="rate-preview-box">
+              <span className="rate-preview-label">レート（自動計算）</span>
+              {ratePreview.rate !== null ? (
+                <span className="badge badge-rate badge-lg">
+                  レート {ratePreview.rate}
+                  {isSeed
+                    ? '（種）'
+                    : `（${ratePreview.parentRates[0]} + ${ratePreview.parentRates[1]}）`}
+                </span>
+              ) : (
+                <span className="rate-preview-undef">
+                  <span className="badge badge-rate-undef">不定</span>
+                  <span className="rate-preview-hint">
+                    種にするか、レート確定済みの素材を2つ設定すると計算されます
+                  </span>
+                </span>
+              )}
             </div>
 
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" htmlFor="material-2">
-                配合素材 2
-              </label>
-              <PrefixSuggestInput
-                id="material-2"
-                value={material2}
-                onChange={setMaterial2}
-                suggestions={material2Suggestions}
-                onSelectSuggestion={(item) => setMaterial2(item.label)}
-                placeholder="例: ドラキー"
-                ariaLabel="配合素材 2"
-                allowClear
-              />
-            </div>
+            {!isSeed && (
+              <>
+                <p className="muted-hint" style={{ marginBottom: 12 }}>
+                  途中まで入力すると登録済みモンスターのサジェストが表示されます。未登録のモンスター名もそのまま指定できます。
+                </p>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="material-1">
+                    配合素材 1
+                  </label>
+                  <PrefixSuggestInput
+                    id="material-1"
+                    value={material1}
+                    onChange={setMaterial1}
+                    suggestions={material1Suggestions}
+                    onSelectSuggestion={(item) => setMaterial1(item.label)}
+                    placeholder="例: スライム"
+                    ariaLabel="配合素材 1"
+                    allowClear
+                  />
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="material-2">
+                    配合素材 2
+                  </label>
+                  <PrefixSuggestInput
+                    id="material-2"
+                    value={material2}
+                    onChange={setMaterial2}
+                    suggestions={material2Suggestions}
+                    onSelectSuggestion={(item) => setMaterial2(item.label)}
+                    placeholder="例: ドラキー"
+                    ariaLabel="配合素材 2"
+                    allowClear
+                  />
+                </div>
+              </>
+            )}
           </section>
 
           <div className="form-submit-footer">
