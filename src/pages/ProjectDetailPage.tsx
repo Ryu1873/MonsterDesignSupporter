@@ -23,7 +23,10 @@ import {
   buildProjectPath,
   navigate,
 } from '../router';
-import { calculateMonsterRates } from '../utils/breeding';
+import {
+  calculateMonsterRates,
+  getUsedAsMaterialIds,
+} from '../utils/breeding';
 import {
   countActiveFilters,
   defaultFilter,
@@ -137,6 +140,11 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
 
   const ratesMap = useMemo(
     () => calculateMonsterRates(project.monsters),
+    [project.monsters]
+  );
+
+  const usedAsMaterialIds = useMemo(
+    () => getUsedAsMaterialIds(project.monsters),
     [project.monsters]
   );
 
@@ -518,6 +526,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
               const mat1 = monster.breedingMaterials[1].trim();
               const hasMaterials = !monster.isSeed && (mat0 !== '' || mat1 !== '');
               const rate = ratesMap.get(monster.id) ?? null;
+              const isUsedAsMaterial = usedAsMaterialIds.has(monster.id);
 
               return (
                 <article
@@ -527,52 +536,66 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
                     navigate(buildMonsterDetailPath(project.id, monster.id))
                   }
                 >
-                  <div className="monster-card-head">
-                    <div className="monster-card-name-wrap">
-                      <h2 className="monster-card-name">{monster.name}</h2>
-                      {monster.isSeed && (
-                        <span className="badge badge-seed">種</span>
-                      )}
-                    </div>
-                    <div className="badge-group">
-                      {monster.rank !== null && (
-                        <span className="badge badge-rank">
-                          R{monster.rank}
-                        </span>
-                      )}
-                      {monster.cost !== null && (
+                  <div className="monster-card-header-flow">
+                    <h2 className="monster-card-name">
+                      {isUsedAsMaterial && (
                         <span
-                          className={`badge ${
-                            monster.cost === 'X'
-                              ? 'badge-cost-x'
-                              : 'badge-cost'
-                          }`}
+                          className="material-used-mark"
+                          title="他のモンスターの配合素材に使用されています"
                         >
-                          Cost {monster.cost}
+                          ✅
                         </span>
                       )}
-                      {monster.hp !== null && (
-                        <span className="badge badge-hp">HP {monster.hp}</span>
-                      )}
-                      {rate !== null ? (
-                        <span className="badge badge-rate">Rate {rate}</span>
-                      ) : (
-                        <span className="badge badge-rate-undef">
-                          Rate 不定
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                      <span>{monster.name}</span>
+                    </h2>
 
-                  {monster.species.length > 0 && (
-                    <div className="species-row">
-                      {monster.species.map((sp) => (
-                        <span key={sp} className="species-chip">
-                          {sp}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                    {monster.rank !== null && (
+                      <span
+                        className="badge badge-rank badge-compact"
+                        title="ランク"
+                      >
+                        👑{monster.rank}
+                      </span>
+                    )}
+                    {rate !== null ? (
+                      <span
+                        className="badge badge-rate badge-compact"
+                        title="レート"
+                      >
+                        ⚔️{rate}
+                      </span>
+                    ) : (
+                      <span
+                        className="badge badge-rate-undef badge-compact"
+                        title="レート"
+                      >
+                        ⚔️不定
+                      </span>
+                    )}
+                    {monster.cost !== null && (
+                      <span
+                        className={`badge badge-compact ${
+                          monster.cost === 'X' ? 'badge-cost-x' : 'badge-cost'
+                        }`}
+                        title="コスト"
+                      >
+                        💰{monster.cost}
+                      </span>
+                    )}
+                    {monster.hp !== null && (
+                      <span
+                        className="badge badge-hp badge-compact"
+                        title="HP"
+                      >
+                        🩷{monster.hp}
+                      </span>
+                    )}
+                    {monster.species.map((sp) => (
+                      <span key={sp} className="species-chip species-chip-compact">
+                        {sp}
+                      </span>
+                    ))}
+                  </div>
 
                   {hasMaterials && (
                     <div className="breeding-preview">
@@ -584,16 +607,55 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
                   )}
 
                   {(monster.traits.length > 0 || monster.skills.length > 0) && (
-                    <div className="monster-card-counts">
+                    <div className="monster-card-entries">
                       {monster.traits.length > 0 && (
-                        <span className="mini-stat">
-                          特性 {monster.traits.length}
-                        </span>
+                        <div className="card-entry-group">
+                          <span className="card-entry-group-label">特性</span>
+                          <div className="card-entry-list">
+                            {monster.traits.map((trait) => (
+                              <div key={trait.id} className="card-entry-item">
+                                <div className="card-entry-name">
+                                  {trait.name}
+                                </div>
+                                {trait.description && (
+                                  <p className="card-entry-desc">
+                                    {trait.description}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       )}
+
                       {monster.skills.length > 0 && (
-                        <span className="mini-stat">
-                          技 {monster.skills.length}
-                        </span>
+                        <div className="card-entry-group">
+                          <span className="card-entry-group-label">技</span>
+                          <div className="card-entry-list">
+                            {monster.skills.map((skill) => (
+                              <div key={skill.id} className="card-entry-item">
+                                <div className="card-entry-head">
+                                  <span className="card-entry-name">
+                                    {skill.name}
+                                  </span>
+                                  {skill.baseDamage && (
+                                    <span
+                                      className="badge badge-damage badge-compact"
+                                      title="基礎ダメージ"
+                                    >
+                                      {skill.baseDamage}
+                                    </span>
+                                  )}
+                                </div>
+                                {skill.description && (
+                                  <p className="card-entry-desc">
+                                    {skill.description}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       )}
                     </div>
                   )}

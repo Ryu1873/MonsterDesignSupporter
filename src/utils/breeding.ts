@@ -157,3 +157,35 @@ export function previewDraftMonsterRate(
     parentRates: [r0, r1],
   };
 }
+
+/**
+ * Returns the set of monster IDs that are referenced as a breeding material
+ * by at least one other monster in the project.
+ */
+export function getUsedAsMaterialIds(monsters: Monster[]): Set<string> {
+  const materialUsers = new Map<string, Set<string>>();
+
+  for (const m of monsters) {
+    if (m.isSeed) continue;
+    for (const rawMat of m.breedingMaterials) {
+      const trimmed = rawMat.trim();
+      if (trimmed === '') continue;
+      let users = materialUsers.get(trimmed);
+      if (!users) {
+        users = new Set<string>();
+        materialUsers.set(trimmed, users);
+      }
+      users.add(m.id);
+    }
+  }
+
+  const usedIds = new Set<string>();
+  for (const m of monsters) {
+    const users = materialUsers.get(m.name.trim());
+    if (!users) continue;
+    if (users.size > 1 || (users.size === 1 && !users.has(m.id))) {
+      usedIds.add(m.id);
+    }
+  }
+  return usedIds;
+}

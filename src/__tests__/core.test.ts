@@ -15,6 +15,7 @@ import {
   calculateMonsterRates,
   findMonsterByName,
   getDerivedMonsters,
+  getUsedAsMaterialIds,
   previewDraftMonsterRate,
   propagateMonsterRename,
 } from '../utils/breeding';
@@ -290,6 +291,45 @@ describe('breeding utilities', () => {
         breedingMaterials: ['', ''],
       }).rate
     ).toBe(1);
+  });
+
+  it('detects monsters used as breeding materials by other monsters', () => {
+    const sampleMonsters: Monster[] = [
+      makeMonster({ id: 'm1', name: 'スライム', isSeed: true }),
+      makeMonster({ id: 'm2', name: 'ドラキー', isSeed: true }),
+      makeMonster({
+        id: 'm3',
+        name: 'キングスライム',
+        isSeed: false,
+        breedingMaterials: ['スライム', 'スライム'],
+      }),
+      makeMonster({
+        id: 'm4',
+        name: 'ドラゴスライム',
+        isSeed: false,
+        breedingMaterials: ['スライム', 'ドラキー'],
+      }),
+      makeMonster({
+        id: 'm5',
+        name: '自己参照',
+        isSeed: false,
+        breedingMaterials: ['自己参照', ''],
+      }),
+      makeMonster({
+        id: 'm6',
+        name: '偽種',
+        isSeed: true,
+        breedingMaterials: ['ドラゴスライム', ''],
+      }),
+    ];
+
+    const used = getUsedAsMaterialIds(sampleMonsters);
+    expect(used.has('m1')).toBe(true);
+    expect(used.has('m2')).toBe(true);
+    expect(used.has('m3')).toBe(false);
+    expect(used.has('m4')).toBe(false);
+    expect(used.has('m5')).toBe(false);
+    expect(used.has('m6')).toBe(false);
   });
 });
 

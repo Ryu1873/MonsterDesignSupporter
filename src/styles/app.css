@@ -382,6 +382,13 @@ select {
 }
 
 /* Monster list card */
+.monster-card-header-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+}
+
 .monster-card-head {
   display: flex;
   flex-direction: column;
@@ -398,9 +405,18 @@ select {
 }
 
 .monster-card-name {
-  margin: 0;
-  font-size: 17px;
+  display: inline-flex;
+  align-items: center;
+  margin: 0 2px 0 0;
+  font-size: 16px;
   font-weight: 700;
+  line-height: 1.3;
+}
+
+.material-used-mark {
+  margin-right: 4px;
+  font-size: 15px;
+  line-height: 1;
 }
 
 .badge-group {
@@ -416,6 +432,12 @@ select {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+}
+
+.badge-compact {
+  padding: 2px 7px;
+  font-size: 12px;
+  line-height: 1.3;
 }
 
 .badge-lg {
@@ -498,6 +520,12 @@ select {
   border: 1px solid #dbe4ff;
 }
 
+.species-chip-compact {
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
 .species-chip-link {
   cursor: pointer;
 }
@@ -511,19 +539,58 @@ select {
   color: var(--text-muted);
 }
 
-.monster-card-counts {
-  margin-top: 8px;
+.monster-card-entries {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eef1f7;
   display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
-.mini-stat {
+.card-entry-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-entry-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.card-entry-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-entry-item {
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid #e9edf5;
+}
+
+.card-entry-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-entry-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.card-entry-desc {
+  margin: 2px 0 0;
   font-size: 12px;
   color: var(--text-muted);
-  background: var(--surface-subtle);
-  padding: 2px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
+  white-space: pre-wrap;
 }
 
 /* Toolbar */
