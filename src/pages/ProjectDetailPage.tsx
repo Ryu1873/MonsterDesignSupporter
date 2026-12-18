@@ -5,6 +5,8 @@ import {
   ArrowUpAZ,
   Download,
   GitMerge,
+  LayoutGrid,
+  LayoutList,
   Pencil,
   Plus,
   Search,
@@ -12,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  DisplayMode,
   MonsterFilter,
   MonsterSort,
   Project,
@@ -31,6 +34,7 @@ import {
   countActiveFilters,
   defaultFilter,
   filterMonsters,
+  formatCompactSortValue,
   sortMonsters,
 } from '../utils/filterSort';
 import { collectAllSpecies } from '../utils/suggest';
@@ -73,6 +77,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
     projectId: string;
     filter: MonsterFilter;
     sort: MonsterSort;
+    displayMode: DisplayMode;
   }>(() => {
     const saved = loadProjectViewState(project.id);
     return {
@@ -81,6 +86,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
         ? { ...saved.filter, species: [initialSpeciesFilter] }
         : saved.filter,
       sort: saved.sort,
+      displayMode: saved.displayMode,
     };
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -88,6 +94,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
 
   const filter = viewState.filter;
   const sort = viewState.sort;
+  const displayMode = viewState.displayMode;
 
   const setFilter = (
     updater: MonsterFilter | ((prev: MonsterFilter) => MonsterFilter)
@@ -107,6 +114,13 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
     }));
   };
 
+  const setDisplayMode = (mode: DisplayMode) => {
+    setViewState((prev) => ({
+      ...prev,
+      displayMode: mode,
+    }));
+  };
+
   useEffect(() => {
     const saved = loadProjectViewState(project.id);
     setViewState({
@@ -115,6 +129,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
         ? { ...saved.filter, species: [initialSpeciesFilter] }
         : saved.filter,
       sort: saved.sort,
+      displayMode: saved.displayMode,
     });
     if (initialSpeciesFilter) {
       window.history.replaceState(
@@ -130,6 +145,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
     saveProjectViewState(project.id, {
       filter: viewState.filter,
       sort: viewState.sort,
+      displayMode: viewState.displayMode,
     });
   }, [project.id, viewState]);
 
@@ -489,6 +505,28 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
             表示: <strong>{filteredMonsters.length}</strong> /{' '}
             {project.monsters.length} 体
           </span>
+          <div
+            className="view-mode-toggle"
+            role="group"
+            aria-label="表示モード"
+          >
+            <button
+              type="button"
+              className={`view-mode-btn ${displayMode === 'detail' ? 'is-active' : ''}`}
+              onClick={() => setDisplayMode('detail')}
+            >
+              <LayoutList size={14} />
+              <span>通常</span>
+            </button>
+            <button
+              type="button"
+              className={`view-mode-btn ${displayMode === 'compact' ? 'is-active' : ''}`}
+              onClick={() => setDisplayMode('compact')}
+            >
+              <LayoutGrid size={14} />
+              <span>コンパクト</span>
+            </button>
+          </div>
         </div>
 
         {/* Monster list */}
@@ -519,6 +557,48 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({
               条件をリセット
             </button>
           </section>
+        ) : displayMode === 'compact' ? (
+          <div className="monster-compact-grid">
+            {filteredMonsters.map((monster) => {
+              const rate = ratesMap.get(monster.id) ?? null;
+              const isUsedAsMaterial = usedAsMaterialIds.has(monster.id);
+              const compactSort = formatCompactSortValue(
+                monster,
+                sort.field,
+                rate
+              );
+
+              return (
+                <button
+                  key={monster.id}
+                  type="button"
+                  className="monster-compact-card"
+                  onClick={() =>
+                    navigate(buildMonsterDetailPath(project.id, monster.id))
+                  }
+                >
+                  <div className="compact-card-name">
+                    {isUsedAsMaterial && (
+                      <span
+                        className="compact-used-mark"
+                        title="他のモンスターの配合素材に使用されています"
+                      >
+                        ✅
+                      </span>
+                    )}
+                    <span>{monster.name}</span>
+                  </div>
+                  {compactSort && (
+                    <span
+                      className={`badge compact-card-key ${compactSort.badgeClass}`}
+                    >
+                      {compactSort.text}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         ) : (
           <div className="card-list">
             {filteredMonsters.map((monster) => {

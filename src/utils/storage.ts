@@ -653,11 +653,16 @@ export function loadProjectViewState(projectId: string): ProjectViewState {
   const all = readAllViewStates();
   const entry = all[projectId];
   if (!isRecord(entry)) {
-    return { filter: defaultFilter(), sort: defaultSort() };
+    return {
+      filter: defaultFilter(),
+      sort: defaultSort(),
+      displayMode: 'detail',
+    };
   }
   return {
     filter: normalizeViewFilter(entry.filter),
     sort: normalizeViewSort(entry.sort),
+    displayMode: entry.displayMode === 'compact' ? 'compact' : 'detail',
   };
 }
 

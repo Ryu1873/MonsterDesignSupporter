@@ -223,8 +223,13 @@ select {
   flex-shrink: 0;
 }
 
-.icon-btn:hover {
+.icon-btn:hover:not(:disabled) {
   background: var(--surface-subtle);
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
 .icon-btn-danger {
@@ -747,11 +752,107 @@ select {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 
 .result-count {
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.view-mode-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.view-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-mode-btn.is-active {
+  background: var(--primary);
+  color: #fff;
+}
+
+.monster-compact-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.monster-compact-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 8px 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.monster-compact-card:active {
+  transform: scale(0.98);
+}
+
+.compact-card-name {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.compact-used-mark {
+  margin-right: 2px;
+  font-size: 11px;
+}
+
+.compact-card-key {
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.3;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compact-species-pill {
+  background: #eef2ff;
+  color: #364fc7;
+  border: 1px solid #dbe4ff;
+}
+
+@media (max-width: 339px) {
+  .monster-compact-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* Empty State */
@@ -1160,6 +1261,13 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.repeater-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 .repeater-index {
@@ -1178,6 +1286,10 @@ select {
 /* Prefix Suggest Input */
 .suggest-wrapper {
   position: relative;
+}
+
+.suggest-wrapper.is-open {
+  z-index: 40;
 }
 
 .suggest-input-row {

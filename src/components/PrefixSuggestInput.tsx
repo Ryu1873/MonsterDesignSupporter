@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 export interface SuggestionItem {
@@ -30,15 +30,35 @@ export const PrefixSuggestInput: React.FC<PrefixSuggestInputProps> = ({
   ariaLabel,
   allowClear = false,
 }) => {
-  const [focused, setFocused] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const isComposingRef = useRef(false);
+  const interactingDropdownRef = useRef(false);
+  const blurTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const showDropdown = focused && value.trim() !== '' && suggestions.length > 0;
+  const showDropdown = isOpen && value.trim() !== '' && suggestions.length > 0;
+
+  useEffect(() => {
+    return () => {
+      if (blurTimerRef.current !== null) {
+        window.clearTimeout(blurTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearBlurTimer = () => {
+    if (blurTimerRef.current !== null) {
+      window.clearTimeout(blurTimerRef.current);
+      blurTimerRef.current = null;
+    }
+  };
 
   const handleSelect = (item: SuggestionItem) => {
+    clearBlurTimer();
+    interactingDropdownRef.current = false;
     onSelectSuggestion(item);
+    setIsOpen(false);
     setActiveIndex(-1);
   };
 
@@ -62,7 +82,7 @@ export const PrefixSuggestInput: React.FC<PrefixSuggestInputProps> = ({
     }
 
     if (e.key === 'Escape') {
-      setFocused(false);
+      setIsOpen(false);
       setActiveIndex(-1);
       return;
     }
@@ -81,7 +101,7 @@ export const PrefixSuggestInput: React.FC<PrefixSuggestInputProps> = ({
   };
 
   return (
-    <div className="suggest-wrapper">
+    <div className={`suggest-wrapper ${showDropdown ? 'is-open' : ''}`}>
       <div className="suggest-input-row">
         <input
           ref={inputRef}
@@ -93,12 +113,24 @@ export const PrefixSuggestInput: React.FC<PrefixSuggestInputProps> = ({
           aria-label={ariaLabel}
           autoComplete="off"
           onFocus={() => {
-            setFocused(true);
+            clearBlurTimer();
+            interactingDropdownRef.current = false;
+            setIsOpen(true);
             setActiveIndex(-1);
           }}
           onBlur={() => {
-            setFocused(false);
-            setActiveIndex(-1);
+            if (interactingDropdownRef.current) {
+              clearBlurTimer();
+              blurTimerRef.current = window.setTimeout(() => {
+                interactingDropdownRef.current = false;
+                setIsOpen(false);
+                setActiveIndex(-1);
+                blurTimerRef.current = null;
+              }, 180);
+            } else {
+              setIsOpen(false);
+              setActiveIndex(-1);
+            }
           }}
           onCompositionStart={() => {
             isComposingRef.current = true;
@@ -108,7 +140,7 @@ export const PrefixSuggestInput: React.FC<PrefixSuggestInputProps> = ({
           }}
           onChange={(e) => {
             onChange(e.target.value);
-            setFocused(true);
+            setIsOpen(true);
             setActiveIndex(-1);
           }}
           onKeyDown={handleKeyDown}
@@ -118,9 +150,15 @@ export const PrefixSuggestInput: React.FC<PrefixSuggestInputProps> = ({
             type="button"
             className="input-clear-btn"
             aria-label="入力をクリア"
-            onPointerDown={(e) => {
+            onMouseDown={(e) => {
               e.preventDefault();
+              e.stopPropagation();
+            }}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
               onChange('');
+              setIsOpen(true);
               inputRef.current?.focus();
             }}
           >
@@ -130,15 +168,27 @@ export const PrefixSuggestInput: React.FC<PrefixSuggestInputProps> = ({
       </div>
 
       {showDropdown && (
-        <ul className="suggest-dropdown" role="listbox">
+        <ul
+          className="suggest-dropdown"
+          role="listbox"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            interactingDropdownRef.current = true;
+          }}
+        >
           {suggestions.map((item, idx) => (
             <li
               key={item.key}
               role="option"
               aria-selected={idx === activeIndex}
               className={`suggest-option ${idx === activeIndex ? 'is-active' : ''}`}
-              onPointerDown={(e) => {
+              onClick={(e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 handleSelect(item);
               }}
             >

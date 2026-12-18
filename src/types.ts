@@ -81,9 +81,12 @@ export interface MonsterFilter {
   hasBreeding: 'all' | 'yes' | 'no';
 }
 
+export type DisplayMode = 'detail' | 'compact';
+
 export interface ProjectViewState {
   filter: MonsterFilter;
   sort: MonsterSort;
+  displayMode: DisplayMode;
 }
 
 export type ExportPayload =

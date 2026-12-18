@@ -23,8 +23,10 @@ import {
   countActiveFilters,
   defaultFilter,
   filterMonsters,
+  formatCompactSortValue,
   sortMonsters,
 } from '../utils/filterSort';
+import { moveArrayItem } from '../utils/list';
 import {
   createExportAllJson,
   createExportProjectJson,
@@ -595,7 +597,7 @@ describe('project view state persistence', () => {
     });
   });
 
-  it('saves, loads, and deletes sort and filter state per project', () => {
+  it('saves, loads, and deletes sort, filter, and displayMode state per project', () => {
     const filter = {
       ...defaultFilter(),
       seedFilter: 'seed' as const,
@@ -603,15 +605,74 @@ describe('project view state persistence', () => {
     };
     const sort = { field: 'rate' as const, direction: 'desc' as const };
 
-    saveProjectViewState('proj-1', { filter, sort });
+    saveProjectViewState('proj-1', { filter, sort, displayMode: 'compact' });
     const loaded = loadProjectViewState('proj-1');
     expect(loaded.filter.seedFilter).toBe('seed');
     expect(loaded.filter.hpMin).toBe('100');
     expect(loaded.sort).toEqual(sort);
+    expect(loaded.displayMode).toBe('compact');
 
     deleteProjectViewState('proj-1');
     const afterDelete = loadProjectViewState('proj-1');
     expect(afterDelete.sort).toEqual({ field: 'updatedAt', direction: 'desc' });
     expect(afterDelete.filter.seedFilter).toBe('all');
+    expect(afterDelete.displayMode).toBe('detail');
+  });
+});
+
+describe('list reordering and compact sort formatting', () => {
+  it('moves array items immutably and ignores out-of-bounds moves', () => {
+    const items = ['A', 'B', 'C'];
+    expect(moveArrayItem(items, 0, -1)).toBe(items);
+    expect(moveArrayItem(items, 2, 1)).toBe(items);
+    expect(moveArrayItem(items, 1, -1)).toEqual(['B', 'A', 'C']);
+    expect(moveArrayItem(items, 0, 1)).toEqual(['B', 'A', 'C']);
+    expect(items).toEqual(['A', 'B', 'C']);
+  });
+
+  it('formats compact sort key display across all sort fields', () => {
+    const m = makeMonster({
+      id: 'c1',
+      name: 'キングスライム',
+      species: ['スライム', '王'],
+      rank: 35,
+      cost: 'X',
+      hp: 220,
+      traits: [{ id: 't1', name: 'T', description: '' }],
+      skills: [
+        { id: 's1', name: 'S1', baseDamage: '5', description: '' },
+        { id: 's2', name: 'S2', baseDamage: '', description: '' },
+      ],
+      updatedAt: '2026-12-18T10:00:00.000Z',
+    });
+
+    expect(formatCompactSortValue(m, 'name', 2)).toBeNull();
+    expect(formatCompactSortValue(m, 'rank', 2)).toEqual({
+      text: '👑35',
+      badgeClass: 'badge-rank',
+    });
+    expect(formatCompactSortValue(m, 'rate', 2)).toEqual({
+      text: '⚔️2',
+      badgeClass: 'badge-rate',
+    });
+    expect(formatCompactSortValue(m, 'rate', null)).toEqual({
+      text: '⚔️不定',
+      badgeClass: 'badge-rate-undef',
+    });
+    expect(formatCompactSortValue(m, 'cost', 2)).toEqual({
+      text: '💰X',
+      badgeClass: 'badge-cost-x',
+    });
+    expect(formatCompactSortValue(m, 'hp', 2)).toEqual({
+      text: '🩷220',
+      badgeClass: 'badge-hp',
+    });
+    expect(formatCompactSortValue(m, 'species', 2)).toEqual({
+      text: 'スライム+',
+      badgeClass: 'compact-species-pill',
+    });
+    expect(formatCompactSortValue(m, 'traitsCount', 2)?.text).toBe('特性 1');
+    expect(formatCompactSortValue(m, 'skillsCount', 2)?.text).toBe('技 2');
+    expect(formatCompactSortValue(m, 'updatedAt', 2)?.text).toBe('12/18');
   });
 });

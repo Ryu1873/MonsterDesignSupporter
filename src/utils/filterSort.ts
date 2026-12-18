@@ -1,4 +1,4 @@
-import type { Monster, MonsterFilter, MonsterSort } from '../types';
+import type { Monster, MonsterFilter, MonsterSort, SortField } from '../types';
 import { calculateMonsterRates } from './breeding';
 import { hiraganaToKatakana, normalizeText } from './suggest';
 import { toHalfWidthDigits } from './validation';
@@ -264,4 +264,67 @@ export function sortMonsters(
   });
 
   return copy;
+}
+
+export interface CompactSortDisplay {
+  text: string;
+  badgeClass: string;
+}
+
+function formatShortMonthDay(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '-';
+  return `${date.getMonth() + 1}/${date.getDate()}`;
+}
+
+export function formatCompactSortValue(
+  monster: Monster,
+  sortField: SortField,
+  rate: number | null
+): CompactSortDisplay | null {
+  switch (sortField) {
+    case 'name':
+      return null;
+    case 'rank':
+      return monster.rank !== null
+        ? { text: `👑${monster.rank}`, badgeClass: 'badge-rank' }
+        : { text: '👑-', badgeClass: 'badge-muted' };
+    case 'rate':
+      return rate !== null
+        ? { text: `⚔️${rate}`, badgeClass: 'badge-rate' }
+        : { text: '⚔️不定', badgeClass: 'badge-rate-undef' };
+    case 'cost':
+      return monster.cost !== null
+        ? {
+            text: `💰${monster.cost}`,
+            badgeClass: monster.cost === 'X' ? 'badge-cost-x' : 'badge-cost',
+          }
+        : { text: '💰-', badgeClass: 'badge-muted' };
+    case 'hp':
+      return monster.hp !== null
+        ? { text: `🩷${monster.hp}`, badgeClass: 'badge-hp' }
+        : { text: '🩷-', badgeClass: 'badge-muted' };
+    case 'species':
+      return monster.species.length > 0
+        ? {
+            text: `${monster.species[0]}${monster.species.length > 1 ? '+' : ''}`,
+            badgeClass: 'compact-species-pill',
+          }
+        : { text: '未設定', badgeClass: 'badge-muted' };
+    case 'traitsCount':
+      return { text: `特性 ${monster.traits.length}`, badgeClass: 'badge-muted' };
+    case 'skillsCount':
+      return { text: `技 ${monster.skills.length}`, badgeClass: 'badge-muted' };
+    case 'createdAt':
+      return {
+        text: formatShortMonthDay(monster.createdAt),
+        badgeClass: 'badge-muted',
+      };
+    case 'updatedAt':
+    default:
+      return {
+        text: formatShortMonthDay(monster.updatedAt),
+        badgeClass: 'badge-muted',
+      };
+  }
 }

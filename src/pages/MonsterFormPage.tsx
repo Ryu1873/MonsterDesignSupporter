@@ -1,5 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Check, Plus, Trash2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Check,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type { Monster, NamedEntry, Project, SkillEntry } from '../types';
 import type { MonsterInput } from '../state/useAppStore';
 import {
@@ -8,6 +16,7 @@ import {
   navigate,
 } from '../router';
 import { previewDraftMonsterRate } from '../utils/breeding';
+import { moveArrayItem } from '../utils/list';
 import { getMonsterSuggestions, getSpeciesSuggestions } from '../utils/suggest';
 import {
   sanitizeNamedEntries,
@@ -396,18 +405,42 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
                   <div key={trait.id} className="repeater-item">
                     <div className="repeater-head">
                       <span className="repeater-index">特性 {idx + 1}</span>
-                      <button
-                        type="button"
-                        className="icon-btn icon-btn-danger"
-                        aria-label={`特性${idx + 1}を削除`}
-                        onClick={() =>
-                          setTraits((prev) =>
-                            prev.filter((item) => item.id !== trait.id)
-                          )
-                        }
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div className="repeater-actions">
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={`特性${idx + 1}を上に移動`}
+                          disabled={idx === 0}
+                          onClick={() =>
+                            setTraits((prev) => moveArrayItem(prev, idx, -1))
+                          }
+                        >
+                          <ArrowUp size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={`特性${idx + 1}を下に移動`}
+                          disabled={idx === traits.length - 1}
+                          onClick={() =>
+                            setTraits((prev) => moveArrayItem(prev, idx, 1))
+                          }
+                        >
+                          <ArrowDown size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn-danger"
+                          aria-label={`特性${idx + 1}を削除`}
+                          onClick={() =>
+                            setTraits((prev) =>
+                              prev.filter((item) => item.id !== trait.id)
+                            )
+                          }
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </div>
                     <input
                       type="text"
@@ -476,18 +509,42 @@ export const MonsterFormPage: React.FC<MonsterFormPageProps> = ({
                   <div key={skill.id} className="repeater-item">
                     <div className="repeater-head">
                       <span className="repeater-index">技 {idx + 1}</span>
-                      <button
-                        type="button"
-                        className="icon-btn icon-btn-danger"
-                        aria-label={`技${idx + 1}を削除`}
-                        onClick={() =>
-                          setSkills((prev) =>
-                            prev.filter((item) => item.id !== skill.id)
-                          )
-                        }
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div className="repeater-actions">
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={`技${idx + 1}を上に移動`}
+                          disabled={idx === 0}
+                          onClick={() =>
+                            setSkills((prev) => moveArrayItem(prev, idx, -1))
+                          }
+                        >
+                          <ArrowUp size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={`技${idx + 1}を下に移動`}
+                          disabled={idx === skills.length - 1}
+                          onClick={() =>
+                            setSkills((prev) => moveArrayItem(prev, idx, 1))
+                          }
+                        >
+                          <ArrowDown size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn-danger"
+                          aria-label={`技${idx + 1}を削除`}
+                          onClick={() =>
+                            setSkills((prev) =>
+                              prev.filter((item) => item.id !== skill.id)
+                            )
+                          }
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </div>
                     <input
                       type="text"
